@@ -1,0 +1,273 @@
+body {
+  font-family: var(--font-ui);
+}
+.site-top {
+  border-bottom: 1px solid var(--line);
+  background: var(--white);
+}
+.top nav a,
+.rail a,
+.mobile-nav a,
+.pick,
+.source summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+}
+.top nav a,
+.rail a {
+  font-weight: 600;
+}
+.preview a {
+  text-decoration: underline;
+}
+.top nav a[aria-current],
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.rail a {
+  padding: 8px;
+}
+.rail nav {
+  display: grid;
+}
+.overview {
+  min-height: 260px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+.overview p {
+  font-size: 17px;
+  max-width: 400px;
+}
+.overview .button {
+  margin-top: 16px;
+}
+.overview .kicker {
+  color: #dce0d7;
+}
+.stack {
+  display: grid;
+  gap: 12px;
+}
+.pick {
+  gap: 8px;
+  cursor: pointer;
+}
+.pick input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--focus);
+}
+.results,
+.desk,
+.stack,
+.app-shell > *,
+.detail-grid > *,
+.college-row > *,
+.field,
+.panel,
+.form-row > * {
+  min-width: 0;
+}
+.results article {
+  margin-top: 12px;
+}
+.facts > div {
+  max-width: 230px;
+}
+.facts small {
+  display: block;
+}
+.sr {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.theme-control select {
+  min-height: 44px;
+}
+.comparebar {
+  flex-wrap: wrap;
+}
+.comparison-table {
+  margin-bottom: 16px;
+}
+.comparison-table .secondary {
+  color: var(--ink);
+  background: var(--white);
+}
+.pick input:focus-visible {
+  outline-offset: 2px;
+}
+.mobile-nav a {
+  justify-content: center;
+  flex: 1;
+  font-size: clamp(10px, 3vw, 13px);
+}
+.mobile-nav [aria-current] {
+  color: var(--accent);
+}
+.preview {
+  flex-wrap: wrap;
+  height: auto;
+  padding: 8px;
+  gap: 10px;
+}
+.preview a:focus-visible,
+.rail a:focus-visible,
+.mobile-nav a:focus-visible,
+.overview a:focus-visible {
+  outline-color: var(--accent);
+}
+.skip:focus {
+  color: #202321;
+}
+.panelbody p {
+  margin: 0;
+}
+.value,
+.pagehead,
+.college-row,
+.overview,
+.panelbody {
+  overflow-wrap: anywhere;
+}
+.button {
+  white-space: normal;
+  text-align: center;
+}
+.source summary {
+  cursor: pointer;
+  text-decoration: underline;
+}
+.source summary::before {
+  content: "+ ";
+  margin-right: 4px;
+}
+.source[open] summary::before {
+  content: "− ";
+}
+.top,
+.staff-top .wrap {
+  height: auto;
+  min-height: 76px;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 8px;
+}
+.top nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.filterpanel {
+  padding: 16px;
+  align-self: start;
+}
+.appmain .panel {
+  margin-bottom: 16px;
+}
+html {
+  scroll-padding-bottom: 100px;
+}
+@media (max-width: 800px) {
+  .top nav {
+    display: none;
+  }
+  .mobile-nav {
+    display: flex;
+    position: fixed;
+    inset: auto 0 0;
+    background: var(--rail);
+    color: white;
+    z-index: 10;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .appmain,
+  .content {
+    padding-bottom: 95px;
+  }
+  .app-shell {
+    display: block;
+  }
+  .rail {
+    display: none;
+  }
+  .top-actions .button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .top .brand {
+    font-size: 22px;
+  }
+  .overview {
+    padding: 20px;
+  }
+  .pagehead h1 {
+    overflow-wrap: anywhere;
+  }
+  .mobile-nav a {
+    font-size: clamp(10px, 3vw, 13px);
+  }
+}
+@media (max-width: 380px) {
+  .top-actions .button {
+    display: none;
+  }
+  .filterpanel {
+    grid-template-columns: 1fr;
+  }
+  .mobile-nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .mobile-nav a {
+    font-size: 12px;
+  }
+  .appmain,
+  .content {
+    padding-bottom: 120px;
+  }
+}
+.top.wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--paper);
+}
+.site-top {
+  background: var(--paper);
+}
+.top .brand {
+  color: var(--ink);
+}
+.preview a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.preview {
+  padding-block: 0;
+}
+.theme-control select {
+  min-height: 44px;
+}
+.college-row h2 {
+  margin: 0;
+}
+.facts > div {
+  min-width: 0;
+}
+.rail a[aria-current="page"] {
+  color: var(--accent);
+}
+.app-shell .rail nav a {
+  font-size: 14px;
+}
