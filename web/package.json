@@ -1,0 +1,30 @@
+{
+  "name": "eger-web",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1",
+    "lint": "eslint src tests",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test tests/domain.test.mjs",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "playwright-core": "1.66.1",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3"
+  },
+  "type": "module"
+}
