@@ -89,3 +89,66 @@ test("missing evidence and award exclusions remain distinct", () => {
   assert.equal(c.facts[6].state, "ineligible");
   assert.equal(c.facts[3].state, "none");
 });
+import { cycle } from "../src/domain/catalog.ts";
+import {
+  update,
+  summary,
+  tasksFor,
+  validTarget,
+  targetNote,
+} from "../src/domain/planner.ts";
+const start = { kind: "start", cycle, id: "northfield" };
+const initial = update([], start);
+test("applications are unique and require a supported college and cycle", () => {
+  assert.equal(update(initial, start), initial);
+  assert.equal(update(initial, { ...start, cycle: "Other" }), initial);
+  assert.equal(update(initial, { ...start, id: "unlisted" }), initial);
+  assert.deepEqual(update([], { ...start, kind: "toggle", task: "sat" }), []);
+});
+test("tasks are reversible and scoped to one application", () => {
+  let plans = update(initial, { ...start, id: "harbor" });
+  const toggle = { ...start, kind: "toggle", task: "english" };
+  plans = update(plans, toggle);
+  assert.equal(summary(colleges[0], plans[0]).status, "In progress");
+  assert.equal(summary(colleges[1], plans[1]).count, 0);
+  assert.equal(update(plans, { ...toggle, task: "invalid" }), plans);
+  assert.equal(summary(colleges[0], update(plans, toggle)[0]).status, "Draft");
+  assert.deepEqual(initial[0].completed, []);
+});
+test("checklists adapt to unavailable funding without treating unknown as ineligible", () => {
+  assert.equal(tasksFor(colleges[2], "funding").length, 3);
+  assert.equal(tasksFor(colleges[3], "funding").length, 1);
+  for (const c of colleges) {
+    const key = { id: c.id, cycle };
+    let plans = update([], { ...key, kind: "start" });
+    for (const task of [...tasksFor(c, "admission"), ...tasksFor(c, "funding")])
+      plans = update(plans, { ...key, kind: "toggle", task: task.key });
+    assert.equal(summary(c, plans[0]).status, "Checklist complete");
+  }
+});
+test("target editing leaves source dates and the other track intact", () => {
+  const action = {
+    ...start,
+    kind: "date",
+    track: "funding",
+    date: "2027-01-06",
+  };
+  const plans = update(initial, action);
+  assert.deepEqual(plans[0].targets, { admission: "", funding: action.date });
+  assert.equal(colleges[0].facts[3].dateISO, "2027-01-05");
+  assert.equal(update(plans, { ...action, date: "2027-02-29" }), plans);
+  assert.ok(validTarget("2028-02-29"));
+  assert.deepEqual(update(plans, { ...action, date: "" }), initial);
+});
+test("deadline advice preserves unknowns and calendar precision", () => {
+  assert.match(targetNote("2027-01-06", colleges[0].facts[3]), /after/);
+  assert.match(targetNote("2027-03-12", colleges[2].facts[2]), /Same day/);
+  assert.match(targetNote("2027-03-12", colleges[2].facts[3]), /unknown/);
+  assert.match(targetNote("", colleges[3].facts[3]), /No award/);
+});
+test("removing and recreating never restores deleted progress", () => {
+  const changed = update(initial, { ...start, kind: "toggle", task: "sat" });
+  const removed = update(changed, { ...start, kind: "remove" });
+  assert.deepEqual(removed, []);
+  assert.deepEqual(update(removed, start), initial);
+});

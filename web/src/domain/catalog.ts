@@ -18,6 +18,7 @@ type Evidence =
       sourceCycle: string;
     };
 export type Datum = {
+  dateISO?: string;
   text: string;
   state: "known" | "unknown" | "stale" | "ineligible" | "none";
   evidence: Evidence;
@@ -60,14 +61,27 @@ const rule = (text: string) => record("Application guide", text);
 const grant = (text: string) => record("Award terms", text);
 const prior = () => record("Archived handbook", "Needs review", "stale");
 type Clock = { time: string; zone: string };
-function deadline(kind: "Admission" | "Funding", date: string, clock?: Clock) {
-  return record(
-    kind + " calendar",
-    date +
-      (clock
-        ? " · " + clock.time + " " + clock.zone
-        : " · time and zone unknown"),
-  );
+function deadline(
+  kind: "Admission" | "Funding",
+  dateISO: string,
+  clock?: Clock,
+): Datum {
+  const label = new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(dateISO + "T00:00:00Z"));
+  return {
+    ...record(
+      kind + " calendar",
+      label +
+        (clock
+          ? " · " + clock.time + " " + clock.zone
+          : " · time and zone unknown"),
+    ),
+    dateISO,
+  };
 }
 const evening = { time: "23:59", zone: "ET" };
 export const colleges: College[] = [
@@ -86,8 +100,8 @@ export const colleges: College[] = [
     facts: [
       tuition("28,000 sample units"),
       tuition("12,000 sample units"),
-      deadline("Admission", "15 Jan 2027", evening),
-      deadline("Funding", "05 Jan 2027", { time: "17:00", zone: "ET" }),
+      deadline("Admission", "2027-01-15", evening),
+      deadline("Funding", "2027-01-05", { time: "17:00", zone: "ET" }),
       rule("Test optional"),
       rule("Score or waiver"),
       missing,
@@ -109,7 +123,7 @@ export const colleges: College[] = [
       tuition("34,000 sample units"),
       prior(),
       missing,
-      deadline("Funding", "20 Feb 2027", evening),
+      deadline("Funding", "2027-02-20", evening),
       rule("Required"),
       missing,
       missing,
@@ -125,7 +139,7 @@ export const colleges: College[] = [
     facts: [
       missing,
       tuition("9,000 sample units"),
-      deadline("Admission", "12 Mar 2027"),
+      deadline("Admission", "2027-03-12"),
       missing,
       rule("Not requested"),
       prior(),
@@ -142,7 +156,7 @@ export const colleges: College[] = [
     facts: [
       tuition("19,000 sample units"),
       tuition("10,000 sample units"),
-      deadline("Admission", "01 Apr 2027"),
+      deadline("Admission", "2027-04-01"),
       record("Aid policy", "Not offered", "none"),
       missing,
       rule("English test required"),
