@@ -1,0 +1,14 @@
+# EGER web development history
+
+These versions track the internal preview. No GitHub release or tag accompanies this milestone.
+
+## 0.2.0
+
+- Added one application plan per fictional college and cycle, separate admission and funding checklists, personal targets and progress.
+- Kept shortlist removal independent of application progress. Removing a plan requires confirmation.
+- Added keyboard and responsive planner checks. Refresh still clears all workspace data.
+
+## 0.1.0
+
+- Introduced the Studio 04.4 web foundation, themes, Discover, Explore, Compare and the saved shortlist.
+- Added fictional college profiles, funding breakdowns and evidence states.

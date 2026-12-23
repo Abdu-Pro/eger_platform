@@ -12,7 +12,7 @@ npm ci --ignore-scripts --no-fund --registry=https://registry.npmjs.org/
 npm run dev
 ```
 
-Open [Discover](http://127.0.0.1:3000/). Search for Northfield, clear filters, select Northfield and Harbor, then compare the two colleges. Save a college and open My plan. Mark the English requirement task complete and choose a personal target date. The target is separate from the sample college deadlines.
+Open [Discover](http://127.0.0.1:3000/). Search for Northfield, clear filters, select Northfield and Harbor, then compare the two colleges. Save a college and open My plan. Select **Open checklist**. Mark the English requirement task complete and choose a personal target date. The target is separate from the sample college deadlines.
 
 Use fictional inputs only. Search text can appear in the browser URL. Shortlists, tasks, target dates and appearance choices live in memory and reset on refresh.
 
@@ -29,6 +29,12 @@ npm start -- -p 3314
 ```
 
 Open [the local production build](http://127.0.0.1:3314/). In another terminal in the same folder run `npm run test:browser`. The browser test uses installed Google Chrome through Playwright Core. Screenshots go to ignored `test-results/`. Stop the server with Ctrl+C.
+
+## Try the application planner
+
+Save two colleges. In **My plan**, open a checklist to start a draft for Fall 2027, the only sample cycle. Reopening it keeps your progress. Check tasks with Space and set separate admission and funding targets. Compare them with the fictional college deadlines. A personal target is a calendar day without a closing time or time zone. Unknown dates stay unknown.
+
+Return to My plan and remove a bookmark. The application stays available. Choose **Remove plan** and press Escape to cancel, or confirm to erase its tasks and targets. Completion tracks checklist work only. Nothing is submitted. This workspace simulates a private student view in memory with no access controls. Use only sample data.
 
 ## Try the funding journey
 

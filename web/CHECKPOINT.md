@@ -19,3 +19,11 @@ This development milestone builds on foundation commit 12969ba. The four fiction
 The production browser suite visits 14 route templates with three additional profile examples at 320, 390, 768 and 1440 CSS pixels in both appearances. That gives 136 page checks and eight runs each of the original planning journey and the new funding journey. The latter checks missing evidence using the keyboard, a specific award exclusion, reviewed and prior-cycle details, saving from the profile and reset on reload. Eight domain tests cover the catalog rules. See README.md for reproduction.
 
 These are local Chrome checks with synthetic data. Source ingestion, staff approval, authenticated storage, real student records and deployment remain outside this milestone.
+
+## Application planner (internal 0.2.0)
+
+Based on 4979f6a on develop/eger-2-foundation. Run the commands in README.md from web/. Start at Discover and follow the application planner walkthrough. Only fictional Fall 2027 choices are supported. The reducer keeps each college and cycle unique. Personal dates and task changes never update catalog evidence. Reloading clears all records.
+
+Lint, type checking, 14 domain tests and the production build passed. Local Chrome covered 17 page examples at 320, 390, 768 and 1440 CSS pixels in both themes (136 page checks). The planning, funding and expanded checklist journeys ran once per configuration (24 walkthroughs). Coverage includes keyboard toggles, target warnings, cancellation, confirmed removal, independent progress and refresh.
+
+Next recommended check is a physical phone and screen reader walkthrough. Review ownership and privacy controls before implementing persistent records. This preview has no authentication, protected storage, live data or submissions.
