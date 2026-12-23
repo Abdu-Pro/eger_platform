@@ -50,3 +50,7 @@ The four synthetic profiles use a shared catalog. Admission and funding deadline
 - Inter, Unbounded and Noto Sans Ethiopic are self-hosted in WOFF2 format. See the corresponding SIL Open Font License notices in `public/fonts`.
 
 No authentication, real student information, publishing, institutional data feeds or application submissions are implemented. See [the checkpoint](CHECKPOINT.md) for verification scope.
+
+## Local database checks
+
+Run `npm run test:db` after setup. With the production preview on port 3314 run `npm run test:session`. See [the backend runbook](BACKEND.md) for simulated identity boundaries and remaining security gates.

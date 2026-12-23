@@ -1,0 +1,22 @@
+# Local PostgreSQL verification
+
+The Next.js preview uses fictional in-memory choices. It never connects to this test database. No login, protected workspace, email delivery or durable storage is enabled. No environment variables are needed. Leave .env.example empty and keep local overrides in ignored .env.local. No environment setting enables authentication in this build.
+
+## Reproduce from web/
+
+Install with the README lockfile command. Run `npm run test:db` with Node 26. Each run creates a fresh [PGlite](https://pglite.dev/docs/) database in memory, applies tests/claims.sql and both ordered migrations, then closes the database. No database port, credentials, Docker or reset command is needed. Never load tests/claims.sql into Supabase. It creates simulated auth functions and six synthetic principals solely for this test.
+
+Run `npm run build` followed by `npm start -- -p 3314`. From a second terminal in web/ run `npm run test:session` and `npm run test:browser`. Stop the preview with Ctrl+C. GET and DELETE on /api/session must return 503 auth_unavailable, no-store and no cookie with or without fabricated credentials. If any check fails, keep the preview disconnected. Fix the migration or test in isolation and rerun against a fresh database.
+
+## What the checks establish
+
+- Real PostgreSQL grants, RLS and constraints run under transaction-local anon and authenticated roles. Each request checks its effective identity and verifies the role lacks superuser and BYPASSRLS privileges. The harness alone sets claims, assigns staff roles and simulates account deletion. Treat SQL connections with authority to choose claims as privileged.
+- The application key is owner, college and cycle. Tasks reference all three. Only personal dates and task completion are mutable. Tests cover duplicate records, invisible reads, rejected inserts, zero-row cross-account updates and deletes, invalid links and deletion cascades. A zero-row result must never be reported to a student as a successful edit.
+- Only a published projection is readable by visitors. Immutable editor submissions, operator-assigned duties and append-only decisions live in eger_private. Keep this schema outside the Data API. A simulated aal2 claim plus a matching duty is required. The decision function pins its search path and checks the caller. No privileged key belongs in a browser.
+- A different reviewer checks source and cycle or returns a submission with a reason. Only a third publisher can copy approved fields into the sample catalog. These are local test decisions only. The .invalid source restriction, 90-day freshness window and separate publisher duty are provisional test choices. No external source is verified. The first migration supports initial publication only.
+
+## Before handling private records
+
+Repeat these checks on the target Supabase Postgres version with actual Auth, API grants, exposed schemas and two test sessions. Verify server-side identity, anonymous sign-in settings, MFA, expired and revoked sessions, logout, cookie and CSRF controls, concurrent decisions, staff offboarding, and safe error handling. Audit privileged roles separately. Test deletion, export, retention and restoration, including staff audit references, before onboarding. A local cascade alone cannot establish erasure from backups.
+
+See [Supabase RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security) and [PostgreSQL row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html).

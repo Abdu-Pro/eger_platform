@@ -27,3 +27,7 @@ Based on 4979f6a on develop/eger-2-foundation. Run the commands in README.md fro
 Lint, type checking, 14 domain tests and the production build passed. Local Chrome covered 17 page examples at 320, 390, 768 and 1440 CSS pixels in both themes (136 page checks). The planning, funding and expanded checklist journeys ran once per configuration (24 walkthroughs). Coverage includes keyboard toggles, target warnings, cancellation, confirmed removal, independent progress and refresh.
 
 Next recommended check is a physical phone and screen reader walkthrough. Review ownership and privacy controls before implementing persistent records. This preview has no authentication, protected storage, live data or submissions.
+
+## Local backend foundation (internal 0.3.0)
+
+Based on b40c508 on develop/eger-2-foundation. Embedded PostgreSQL 19.0 via PGlite 0.6.4 passed 17 policy and integrity tests. Four HTTP checks verified unavailable session and logout responses. Lint, type checking, 14 domain tests, the production build and 136 Chrome page checks with 24 walkthroughs passed. The Studio preview stays disconnected. See BACKEND.md for reproduction and remaining Supabase Auth, API and privacy gates.

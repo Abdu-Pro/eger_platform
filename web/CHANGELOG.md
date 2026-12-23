@@ -2,6 +2,11 @@
 
 These versions track the internal preview. No GitHub release or tag accompanies this milestone.
 
+## 0.3.0
+
+- Added versioned catalog and planner migrations, owner isolation and independent editorial decisions.
+- Tested SQL in disposable PostgreSQL with synthetic claims. The session endpoint reports unavailable and the preview remains in memory.
+
 ## 0.2.0
 
 - Added one application plan per fictional college and cycle, separate admission and funding checklists, personal targets and progress.
