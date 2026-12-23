@@ -1,3 +1,4 @@
+export const cycle = "Fall 2027";
 export const criteria = [
   "Tuition per year",
   "Living costs per year",
@@ -7,78 +8,166 @@ export const criteria = [
   "English proficiency",
   "Aid eligibility",
 ] as const;
+export const costs = ["Tuition", "Living costs", "Travel", "Fees"] as const;
+type Evidence =
+  | { status: "missing" }
+  | {
+      status: "reviewed" | "stale";
+      source: string;
+      reviewed: string;
+      sourceCycle: string;
+    };
 export type Datum = {
   text: string;
   state: "known" | "unknown" | "stale" | "ineligible" | "none";
+  evidence: Evidence;
 };
-const known = (text: string): Datum => ({ text, state: "known" });
-const unknown: Datum = { text: "Check with the college", state: "unknown" };
-export const colleges = [
+type Coverage = Record<(typeof costs)[number], Datum>;
+export type College = {
+  id: string;
+  name: string;
+  program: string;
+  funding: Datum;
+  award: string;
+  coverage: Coverage | null;
+  facts: [Datum, Datum, Datum, Datum, Datum, Datum, Datum];
+};
+
+const missing: Datum = {
+  text: "Check with the college",
+  state: "unknown",
+  evidence: { status: "missing" },
+};
+function record(
+  source: string,
+  text: string,
+  state: "known" | "none" | "ineligible" | "stale" = "known",
+): Datum {
+  const stale = state === "stale";
+  return {
+    text,
+    state,
+    evidence: {
+      status: stale ? "stale" : "reviewed",
+      source,
+      reviewed: stale ? "20 Jun 2024" : "12 Sep 2026",
+      sourceCycle: stale ? "Fall 2025" : cycle,
+    },
+  };
+}
+const tuition = (text: string) => record("Cost schedule", text);
+const rule = (text: string) => record("Application guide", text);
+const grant = (text: string) => record("Award terms", text);
+const prior = () => record("Archived handbook", "Needs review", "stale");
+type Clock = { time: string; zone: string };
+function deadline(kind: "Admission" | "Funding", date: string, clock?: Clock) {
+  return record(
+    kind + " calendar",
+    date +
+      (clock
+        ? " · " + clock.time + " " + clock.zone
+        : " · time and zone unknown"),
+  );
+}
+const evening = { time: "23:59", zone: "ET" };
+export const colleges: College[] = [
   {
     id: "northfield",
     name: "Northfield University",
     program: "Computer Science",
-    funding: known("Need-based aid route"),
+    funding: grant("Need-based aid route"),
+    award: "Northfield need-based grant",
+    coverage: {
+      Tuition: grant("Amount varies"),
+      "Living costs": grant("Amount varies"),
+      Travel: missing,
+      Fees: missing,
+    },
     facts: [
-      known("28,000 sample units"),
-      known("12,000 sample units"),
-      known("15 Jan 2027 · 23:59 ET"),
-      known("05 Jan 2027 · 17:00 ET"),
-      known("Test optional"),
-      known("Score or waiver"),
-      unknown,
+      tuition("28,000 sample units"),
+      tuition("12,000 sample units"),
+      deadline("Admission", "15 Jan 2027", evening),
+      deadline("Funding", "05 Jan 2027", { time: "17:00", zone: "ET" }),
+      rule("Test optional"),
+      rule("Score or waiver"),
+      missing,
     ],
   },
   {
     id: "harbor",
     name: "Harbor College",
     program: "Data Science",
-    funding: known("Full tuition only · other costs excluded"),
+    funding: grant("Full tuition only · living costs and travel excluded"),
+    award: "Harbor tuition award",
+    coverage: {
+      Tuition: grant("Full tuition"),
+      "Living costs": grant("Excluded"),
+      Travel: grant("Excluded"),
+      Fees: missing,
+    },
     facts: [
-      known("34,000 sample units"),
-      { text: "Needs review", state: "stale" } as Datum,
-      unknown,
-      known("20 Feb 2027 · 23:59 ET"),
-      known("Required"),
-      unknown,
-      unknown,
+      tuition("34,000 sample units"),
+      prior(),
+      missing,
+      deadline("Funding", "20 Feb 2027", evening),
+      rule("Required"),
+      missing,
+      missing,
     ],
   },
   {
     id: "meadow",
     name: "Meadow Institute",
     program: "Engineering",
-    funding: unknown,
+    funding: missing,
+    award: "Funding unconfirmed",
+    coverage: null,
     facts: [
-      unknown,
-      known("9,000 sample units"),
-      known("12 Mar 2027 · time unknown"),
-      unknown,
-      known("Not requested"),
-      { text: "Needs review", state: "stale" } as Datum,
-      unknown,
+      missing,
+      tuition("9,000 sample units"),
+      deadline("Admission", "12 Mar 2027"),
+      missing,
+      rule("Not requested"),
+      prior(),
+      missing,
     ],
   },
   {
     id: "cedar",
     name: "Cedar Arts College",
     program: "Humanities",
-    funding: { text: "No institutional grant", state: "none" } as Datum,
+    funding: record("Aid policy", "No institutional grant", "none"),
+    award: "No first-year grant",
+    coverage: null,
     facts: [
-      known("19,000 sample units"),
-      known("10,000 sample units"),
-      known("01 Apr 2027 · time unknown"),
-      { text: "Not offered", state: "none" } as Datum,
-      unknown,
-      known("English test required"),
-      {
-        state: "ineligible",
-        text: "This award excludes first-year applicants",
-      } as Datum,
+      tuition("19,000 sample units"),
+      tuition("10,000 sample units"),
+      deadline("Admission", "01 Apr 2027"),
+      record("Aid policy", "Not offered", "none"),
+      missing,
+      rule("English test required"),
+      record(
+        "Aid policy",
+        "First-year applicants excluded from this award only",
+        "ineligible",
+      ),
     ],
   },
 ];
-export type College = (typeof colleges)[number];
+export function evidenceNote(value: Datum) {
+  const e = value.evidence;
+  if (e.status === "missing")
+    return "No source or review date. Ask the college before relying on this item.";
+  return (
+    e.source +
+    " · " +
+    e.sourceCycle +
+    " · Sample review " +
+    e.reviewed +
+    "." +
+    (e.status === "stale" ? " Prior cycle. Verify again before use." : "")
+  );
+}
 export function filter(query: string, status: string) {
   return colleges.filter(
     (c) =>
