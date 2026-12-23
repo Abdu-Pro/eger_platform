@@ -1,0 +1,228 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { filter, criteria, pair, type College } from "@/domain/catalog";
+import { Head, Fact } from "@/components/ui";
+import { usePlan } from "@/components/workspace";
+export function Save({ item }: { item: College }) {
+  const { saved, save } = usePlan();
+  const on = saved.includes(item.id);
+  return (
+    <button
+      aria-label={(on ? "Unsave " : "Save ") + item.name}
+      className="button secondary"
+      aria-pressed={on}
+      onClick={() => save(item.id)}
+    >
+      {on ? "✓ Saved" : "Save"}
+    </button>
+  );
+}
+function Select({ item }: { item: College }) {
+  const { selected, select } = usePlan();
+  const on = selected.includes(item.id);
+  return (
+    <label className="pick">
+      <input
+        type="checkbox"
+        checked={on}
+        disabled={!on && selected.length === 2}
+        aria-label={"Compare " + item.name}
+        onChange={() => select(item.id)}
+      />{" "}
+      Compare
+    </label>
+  );
+}
+export function Explore() {
+  const params = useSearchParams();
+  return (
+    <Results
+      key={params.toString()}
+      initial={(params.get("q") ?? "").slice(0, 64)}
+    />
+  );
+}
+function Results({ initial }: { initial: string }) {
+  const [q, setQ] = useState(initial),
+    [status, setStatus] = useState("");
+  const { selected, select } = usePlan(),
+    rows = filter(q, status);
+  function reset() {
+    setStatus("");
+    setQ("");
+  }
+  return (
+    <>
+      <Head
+        label="Discover / Colleges"
+        title="Explore colleges"
+        copy="Choose two fictional colleges to compare. Unknown means we need more evidence."
+      />
+      <div className="layout">
+        <aside className="filterpanel panel">
+          <h2>Filters</h2>
+          <label className="field">
+            Funding evidence
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">All records</option>
+              <option value="known">Known</option>
+              <option value="unknown">Unknown</option>
+              <option value="none">Not offered</option>
+            </select>
+          </label>
+          <button className="button secondary" onClick={reset}>
+            Clear filters
+          </button>
+        </aside>
+        <section className="results">
+          <label className="field">
+            Search colleges or programs
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              maxLength={64}
+            />
+          </label>
+          <div className="comparebar">
+            <span role="status">
+              {rows.length} results · {selected.length} of 2 selected
+            </span>
+            {selected.length === 2 ? (
+              <Link className="button primary" href="/compare">
+                Compare two →
+              </Link>
+            ) : (
+              <button className="button primary" disabled>
+                Compare two
+              </button>
+            )}
+            {selected.length > 0 && (
+              <button
+                className="button secondary"
+                onClick={() => selected.forEach(select)}
+              >
+                Clear selection
+              </button>
+            )}
+          </div>
+          {!rows.length && (
+            <p className="notice">
+              No matches. <button onClick={reset}>Reset search</button>
+            </p>
+          )}
+          {rows.map((item) => (
+            <article className="college-row panel" key={item.id}>
+              <div className="initial" aria-hidden>
+                {item.name[0]}
+              </div>
+              <div>
+                <h2>
+                  <Link className="college-title" href={"/colleges/" + item.id}>
+                    {item.name}
+                  </Link>
+                </h2>
+                <div className="meta">{item.program} · Fall 2027</div>
+                <div className="facts">
+                  <div>
+                    <small>Funding</small>
+                    <Fact value={item.funding} />
+                  </div>
+                  <span>
+                    <small>Admission deadline</small>
+                    {item.facts[2].text}
+                  </span>
+                </div>
+              </div>
+              <div className="row-actions">
+                <Save item={item} />
+                <Select item={item} />
+              </div>
+            </article>
+          ))}
+        </section>
+      </div>
+    </>
+  );
+}
+export function Compare() {
+  const { selected } = usePlan(),
+    rows = pair(selected);
+  return (
+    <>
+      <Head
+        label="College research"
+        title="Compare your options."
+        copy="Fall 2027 · Unknown does not mean ineligible."
+      >
+        <Link href="/colleges" className="button secondary">
+          Change selection
+        </Link>
+      </Head>
+      {!rows.length ? (
+        <p className="notice">
+          Select exactly two colleges in Explore to compare requirements.
+        </p>
+      ) : (
+        <table className="comparison-table">
+          <caption className="sr">Fictional college comparison</caption>
+          <thead>
+            <tr>
+              <th className="criteria-label" scope="col">
+                Requirement
+              </th>
+              {rows.map((item) => (
+                <th key={item.id} scope="col">
+                  <h2>{item.name}</h2>
+                  <Save item={item} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {[2, 3, 0, 1, 4, 5, 6].map((i) => (
+              <tr key={i}>
+                <th scope="row">{criteria[i]}</th>
+                {rows.map((item) => (
+                  <td key={item.id}>
+                    <Fact value={item.facts[i]} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <Link href="/app/colleges" className="button primary">
+        View my plan →
+      </Link>
+    </>
+  );
+}
+export function Profile({ item }: { item: College }) {
+  return (
+    <>
+      <Head
+        label="Fictional profile · Fall 2027"
+        title={item.name}
+        copy={item.program}
+      >
+        <Save item={item} />
+      </Head>
+      <div className="panel">
+        {criteria.map((c, i) => (
+          <div className="fact-row" key={c}>
+            <strong>{c}</strong>
+            <Fact value={item.facts[i]} />
+          </div>
+        ))}
+      </div>
+      <Select item={item} />
+      <Link className="button primary" href="/colleges">
+        Back to colleges
+      </Link>
+    </>
+  );
+}
