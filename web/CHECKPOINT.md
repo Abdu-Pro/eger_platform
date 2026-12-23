@@ -12,4 +12,10 @@ Base commit `59d947a26317d241dd9b819ea31a69174b23183d`. Development branch `deve
 
 No physical mobile device, screen-reader, non-Chromium browser or full accessibility audit is covered. Account and staff routes are simulations. Guide and scholarship screens are preliminary. Validate destination and audience before sourcing real requirements. Require independent privacy review, access controls, ownership tests and deletion safeguards before handling student records.
 
-The next proposed slice is the fictional funding breakdown and evidence review journey. Keep coverage, stale evidence, unknown eligibility and personal deadlines distinct.
+## College profiles and funding evidence
+
+This development milestone builds on foundation commit 12969ba. The four fictional college profiles and scholarship directory share evidence states and coverage for tuition, living costs, travel and fees. A reviewed sample statement is distinct from official verification. There is no official verification integration.
+
+The production browser suite visits 14 route templates with three additional profile examples at 320, 390, 768 and 1440 CSS pixels in both appearances. That gives 136 page checks and eight runs each of the original planning journey and the new funding journey. The latter checks missing evidence using the keyboard, a specific award exclusion, reviewed and prior-cycle details, saving from the profile and reset on reload. Eight domain tests cover the catalog rules. See README.md for reproduction.
+
+These are local Chrome checks with synthetic data. Source ingestion, staff approval, authenticated storage, real student records and deployment remain outside this milestone.

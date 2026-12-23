@@ -52,7 +52,12 @@ try {
     };
     for (const theme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme: theme });
-      for (const route of routes) {
+      for (const route of [
+        ...routes,
+        "/colleges/harbor",
+        "/colleges/meadow",
+        "/colleges/cedar",
+      ]) {
         const res = await page.goto(base + route, {
           waitUntil: "domcontentloaded",
         });
@@ -129,6 +134,68 @@ try {
       await by("link", "Open checklist").waitFor();
       await page.reload();
       await page.getByText(/No saved colleges/).waitFor();
+      // Visit the public home entry and verify the funding journey with no account.
+      await page.goto(base);
+      await page.waitForSelector("body[data-theme]");
+      await click("Browse scholarships");
+      const cards = page.locator(".funding-card");
+      await cards.first().waitFor();
+      assert.equal(await cards.count(), 4);
+      const harbor = page.getByRole("article", {
+        name: "Harbor College funding",
+      });
+      assert.match(await harbor.innerText(), /Full tuition/);
+      assert.match(await harbor.innerText(), /Excluded/);
+      assert.match(await harbor.innerText(), /20 Feb 2027/);
+      assert.equal(await page.locator('main a[href^="http"]').count(), 0);
+      const missing = page
+        .getByRole("article", { name: "Meadow Institute funding" })
+        .locator("summary")
+        .first();
+      await missing.focus();
+      await page.keyboard.press("Enter");
+      await page
+        .getByText(/No source or review date/)
+        .filter({ visible: true })
+        .first()
+        .waitFor();
+      assert.match(
+        await page
+          .getByRole("article", { name: "Cedar Arts College funding" })
+          .innerText(),
+        /ineligible/,
+      );
+      const reviewed = harbor.locator("summary").first();
+      await reviewed.click();
+      assert.match(await harbor.innerText(), /Sample review/);
+      await check();
+      if (width === 1440 || width === 390)
+        await page.screenshot({
+          path: "test-results/" + width + theme + "-funding.png",
+          fullPage: true,
+        });
+      await harbor.locator("footer a").click();
+      await page.waitForURL("**/colleges/harbor");
+      await page.locator(".dossier").waitFor();
+      await page.getByText("Stale sample", { exact: true }).first().click();
+      await page
+        .getByText(/Archived handbook/)
+        .filter({ visible: true })
+        .first()
+        .waitFor();
+      await check();
+      if (width === 1440 || width === 390)
+        await page.screenshot({
+          path: "test-results/" + width + theme + "-profile.png",
+          fullPage: true,
+        });
+      await by("button", "Save Harbor College").click();
+      await page.locator('main a[href="/app/colleges"]').click();
+      await by("link", "Open checklist").waitFor();
+      assert.match(await page.locator("main").innerText(), /Harbor College/);
+      await page.reload();
+      await page.getByText(/No saved colleges/).waitFor();
+
       console.log(width, theme, checked, errors.slice(0, 4));
     }
     await page.close();
