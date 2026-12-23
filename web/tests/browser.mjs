@@ -121,14 +121,20 @@ try {
       await click("View my plan →");
       await click("Open checklist");
       await page.getByLabel("Personal target date").fill("2027-01-01");
-      await page.getByRole("checkbox").check();
+      await page
+        .getByRole("checkbox", { name: "Verify English requirements" })
+        .check();
       await click("Return to my plan");
       await click("Open checklist");
       assert.equal(
         await page.getByLabel("Personal target date").inputValue(),
         "2027-01-01",
       );
-      assert.ok(await page.getByRole("checkbox").isChecked());
+      assert.ok(
+        await page
+          .getByRole("checkbox", { name: "Verify English requirements" })
+          .isChecked(),
+      );
       await click("Return to my plan");
       await page.waitForURL("**/app/colleges");
       await by("link", "Open checklist").waitFor();
@@ -195,6 +201,89 @@ try {
       assert.match(await page.locator("main").innerText(), /Harbor College/);
       await page.reload();
       await page.getByText(/No saved colleges/).waitFor();
+
+      // Start from Discover and exercise the in-memory planner.
+      await page.goto(base);
+      await page.waitForSelector("body[data-theme]");
+      await click("Explore colleges →");
+      await by("button", "Save Northfield University").click();
+      await by("button", "Save Harbor College").click();
+      await click(width <= 800 ? "My plan" : "Student desk ↗");
+      const shortlist = page.getByRole("article", {
+        name: "Northfield University shortlist",
+      });
+      await shortlist.getByRole("link", { name: "Open checklist" }).click();
+      await page.locator(".plan-grid").waitFor();
+      await check();
+      const admission = page.getByLabel("Personal target date");
+      const aid = page.getByLabel("Funding target date");
+      await admission.fill("2027-01-10");
+      await aid.fill("2027-01-06");
+      await page.getByText(/after the college date/).waitFor();
+      assert.equal(await admission.inputValue(), "2027-01-10");
+      await by("button", "Clear funding target").click();
+      assert.equal(await aid.inputValue(), "");
+      await aid.fill("2027-01-05");
+      await page.getByText(/Same day as/).waitFor();
+      const boxes = page.getByRole("checkbox");
+      assert.equal(await boxes.count(), 6);
+      for (const box of await boxes.all()) {
+        await box.focus();
+        await page.keyboard.press("Space");
+      }
+      await page.getByText("Checklist complete", { exact: true }).waitFor();
+      await page.keyboard.press("Space");
+      await page.getByText(/5 of 6 tasks/).waitFor();
+      if (width === 390 || width === 1440)
+        await page.screenshot({
+          path: "test-results/" + width + theme + "-tasks.png",
+          fullPage: true,
+        });
+      await click("Return to my plan");
+      const record = page.getByRole("article", {
+        name: "Northfield University plan",
+      });
+      await record.waitFor();
+      await check();
+      await record.getByRole("link").click();
+      await page.locator(".plan-grid").waitFor();
+      assert.equal(await aid.inputValue(), "2027-01-05");
+      await click("Return to my plan");
+      await record.waitFor();
+      assert.equal(await record.count(), 1);
+      if (width === 390 || width === 1440)
+        await page.screenshot({
+          path: "test-results/" + width + theme + "-planner.png",
+          fullPage: true,
+        });
+      await shortlist
+        .getByRole("button", { name: "Remove from shortlist" })
+        .click();
+      await record.waitFor();
+      await by("button", "Remove plan").click();
+      await page.getByRole("dialog").waitFor();
+      await page.keyboard.press("Escape");
+      await by("button", "Remove plan").click();
+      await by("button", "Confirm removal").click();
+      await page
+        .getByText("Application records (0)", { exact: true })
+        .waitFor();
+      await click("Open checklist");
+      await page.locator(".plan-grid").waitFor();
+      assert.equal(await admission.inputValue(), "");
+      assert.equal(
+        await page.locator('input[type="checkbox"]:checked').count(),
+        0,
+      );
+      await page.reload();
+      await by("button", "Start sample plan").click();
+      await page.locator(".plan-grid").waitFor();
+      await page.getByText(/Deadline unknown/).waitFor();
+      await page.goto(base + "/app/applications/cedar");
+      await by("button", "Start sample plan").click();
+      await page.getByText(/No award deadline applies/).waitFor();
+      assert.equal(await boxes.count(), 4);
+      await check();
 
       console.log(width, theme, checked, errors.slice(0, 4));
     }
