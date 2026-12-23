@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test tests/domain.test.mjs",
     "test:browser": "node tests/browser.mjs",
-    "test:db": "node --test tests/policies.mjs"
+    "test:db": "node --test tests/policies.mjs",
+    "test:session": "node --test tests/session.mjs"
   },
   "dependencies": {
     "next": "16.5.3",
