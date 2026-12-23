@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Datum } from "@/domain/catalog";
+import { evidenceNote, type Datum } from "@/domain/catalog";
 export function Head({
   label,
   title,
@@ -39,20 +39,26 @@ export function Panel({
   );
 }
 export function Fact({ value }: { value: Datum }) {
+  const source = value.evidence.status;
   return (
     <div className="value">
-      {value.text} <span className={"badge " + value.state}>{value.state}</span>
+      {value.state === "none" && value.text === "Not offered"
+        ? null
+        : value.text + " "}
+      <span className={"badge " + value.state}>
+        {value.state === "none" ? "Not offered" : value.state}
+      </span>
       <details className="source">
         <summary>
-          {value.state === "unknown" ? "Source needed" : "Sample evidence"}
+          {source === "missing"
+            ? "Source needed"
+            : source === "stale"
+              ? "Stale sample"
+              : "Reviewed sample"}
         </summary>
         <p>
-          Fall 2027 ·{" "}
-          {value.state === "unknown"
-            ? "No evidence. Eligibility cannot be inferred."
-            : value.state === "stale"
-              ? "Fictional prior cycle. Recheck before use."
-              : "Fictional example only. No official source."}
+          {evidenceNote(value)} Fictional example only. No official
+          verification.
         </p>
       </details>
     </div>

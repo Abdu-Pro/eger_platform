@@ -2,8 +2,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { filter, criteria, pair, type College } from "@/domain/catalog";
-import { Head, Fact } from "@/components/ui";
+import { filter, criteria, cycle, pair, type College } from "@/domain/catalog";
+import { Dates, Award } from "./funding";
+import { Head, Fact, Panel } from "@/components/ui";
 import { usePlan } from "@/components/workspace";
 export function Save({ item }: { item: College }) {
   const { saved, save } = usePlan();
@@ -175,7 +176,9 @@ export function Compare() {
               </th>
               {rows.map((item) => (
                 <th key={item.id} scope="col">
-                  <h2>{item.name}</h2>
+                  <h2>
+                    <Link href={"/colleges/" + item.id}>{item.name}</Link>
+                  </h2>
                   <Save item={item} />
                 </th>
               ))}
@@ -202,27 +205,63 @@ export function Compare() {
   );
 }
 export function Profile({ item }: { item: College }) {
+  const { selected } = usePlan();
   return (
     <>
       <Head
-        label="Fictional profile · Fall 2027"
+        label={"Fictional profile · " + cycle}
         title={item.name}
-        copy={item.program}
+        copy={item.program + " · First-year entry"}
       >
         <Save item={item} />
       </Head>
-      <div className="panel">
-        {criteria.map((c, i) => (
-          <div className="fact-row" key={c}>
-            <strong>{c}</strong>
-            <Fact value={item.facts[i]} />
-          </div>
-        ))}
+      <div className="profile-tools">
+        <Link className="button secondary" href="/colleges">
+          Back to colleges
+        </Link>
+        <Select item={item} />
+        <Link
+          className="button primary"
+          href={selected.length === 2 ? "/compare" : "/colleges"}
+        >
+          {selected.length === 2 ? "Compare two →" : "Choose colleges"}
+        </Link>
+        <Link className="button secondary" href="/app/colleges">
+          My plan
+        </Link>
       </div>
-      <Select item={item} />
-      <Link className="button primary" href="/colleges">
-        Back to colleges
-      </Link>
+      <div className="detail-grid dossier">
+        <div className="stack">
+          <Panel title="Application deadlines">
+            <Dates item={item} />
+          </Panel>
+          <Panel title="Costs and requirements">
+            {[0, 1, 4, 5, 6].map((i) => (
+              <div key={i} className="fact-row">
+                <strong>{criteria[i]}</strong>
+                <Fact value={item.facts[i]} />
+              </div>
+            ))}
+          </Panel>
+        </div>
+        <div className="stack">
+          <Award item={item} />
+          <Link className="button primary" href="/scholarships">
+            Browse all funding →
+          </Link>
+          <Panel title="Before you decide">
+            <p>
+              Confirm the intake, award rules and deadlines with the college. A
+              missing source leaves the answer open. A prior-cycle rule needs a
+              fresh review.
+            </p>
+            <p>
+              All amounts are fictional annual units. None of these records has
+              official verification.
+            </p>
+          </Panel>
+        </div>
+      </div>
     </>
   );
 }

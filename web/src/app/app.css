@@ -147,13 +147,6 @@ a:hover {
   cursor: pointer;
   text-decoration: underline;
 }
-.source summary::before {
-  content: "+ ";
-  margin-right: 4px;
-}
-.source[open] summary::before {
-  content: "− ";
-}
 .top,
 .staff-top .wrap {
   height: auto;
@@ -270,4 +263,90 @@ html {
 }
 .app-shell .rail nav a {
   font-size: 14px;
+}
+.profile-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.profile-tools .pick {
+  margin-right: auto;
+}
+.funding-grid,
+.dossier,
+.dossier .stack {
+  align-items: start;
+}
+.funding-grid {
+  margin-top: 18px;
+}
+.funding-card {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.funding-card h2 {
+  margin: 6px 0 0;
+}
+.funding-card .coverage,
+.award-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.award-dates {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.award-dates strong,
+.funding-card .coverage b {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 14px;
+}
+.funding-card .value,
+.award-dates .value {
+  font-size: 14px;
+}
+.source summary,
+.source p {
+  font-size: 13px;
+}
+.source summary {
+  white-space: normal;
+}
+.dossier .fact-row {
+  padding-inline: 0;
+}
+.funding-card footer .button {
+  width: 100%;
+}
+.funding-card .badge {
+  max-width: 100%;
+  white-space: normal;
+}
+.dossier .stack {
+  align-content: start;
+}
+.funding-card,
+.dossier .panel {
+  container-type: inline-size;
+}
+@container (max-width:335px) {
+  .funding-card .coverage,
+  .award-dates {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .funding-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .funding-card {
+    padding: 16px;
+  }
 }
