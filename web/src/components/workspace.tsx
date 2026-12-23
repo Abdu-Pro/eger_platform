@@ -1,18 +1,23 @@
 "use client";
-import { createContext, useContext, useState, useEffect } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useReducer,
+} from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { toggle } from "@/domain/catalog";
 
+import { update, type Application, type Action } from "@/domain/planner";
 type Plan = {
   saved: string[];
   selected: string[];
   save: (id: string) => void;
   select: (id: string) => void;
-  targets: Record<string, string>;
-  setTarget: (id: string, value: string) => void;
-  done: string[];
-  check: (id: string) => void;
+  plans: Application[];
+  dispatch: React.Dispatch<Action>;
 };
 const State = createContext<Plan | null>(null);
 export function usePlan() {
@@ -67,8 +72,7 @@ export function Workspace({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState("system"),
     [saved, setSaved] = useState<string[]>([]),
     [selected, setSelected] = useState<string[]>([]),
-    [done, setDone] = useState<string[]>([]),
-    [targets, setTargets] = useState<Record<string, string>>({});
+    [plans, dispatch] = useReducer(update, [] as Application[]);
   useEffect(() => {
     const media = matchMedia("(prefers-color-scheme: dark)");
     function apply() {
@@ -111,12 +115,10 @@ export function Workspace({ children }: { children: React.ReactNode }) {
       value={{
         saved,
         selected,
-        done,
-        targets,
+        plans,
+        dispatch,
         save: (id) => setSaved((s) => toggle(s, id)),
         select: (id) => setSelected((s) => toggle(s, id, 2)),
-        check: (id) => setDone((s) => toggle(s, id)),
-        setTarget: (id, value) => setTargets((s) => ({ ...s, [id]: value })),
       }}
     >
       <a className="skip" href="#public-content">
@@ -133,7 +135,7 @@ export function Workspace({ children }: { children: React.ReactNode }) {
           <aside className="rail">
             <Brand />
             <div className="label">Workspace</div>
-            <Link href="/app/colleges">My plan ({saved.length})</Link>
+            <Link href="/app/colleges">My plan ({plans.length})</Link>
             <Navigation />
             <Link href="/app/settings">Privacy settings</Link>
           </aside>

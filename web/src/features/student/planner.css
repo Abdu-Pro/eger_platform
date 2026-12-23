@@ -1,0 +1,133 @@
+.planner {
+  overflow-wrap: anywhere;
+}
+.planner .panel {
+  min-width: 0;
+}
+.planner .notice {
+  margin-bottom: 18px;
+}
+.planner h3 {
+  font-size: 17px;
+  margin: 4px 0 12px;
+}
+.planner progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  accent-color: var(--focus);
+}
+.planner .progress {
+  min-width: 0;
+  flex: 1;
+}
+.plan-summary,
+.short-row,
+.plan-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.plan-record,
+.short-row {
+  padding: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.plan-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+}
+.plan-record .plan-actions,
+.plan-dates {
+  display: grid;
+  gap: 10px;
+}
+.plan-dates {
+  font-size: 14px;
+}
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.planner .task input {
+  margin: 2px 0;
+}
+.planner .task {
+  align-items: start;
+}
+.planner .field input {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+.planner .panelhead {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.planner .panelbody p {
+  margin: 8px 0 12px;
+}
+.date-warning {
+  background: var(--unknown-bg);
+  color: var(--unknown);
+  padding: 10px;
+  font-size: 14px;
+}
+.plan-dialog {
+  max-width: min(420px, 92vw);
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 22px;
+}
+.plan-dialog::backdrop {
+  background: #050706a8;
+}
+.plan-dialog h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.planner [role="status"]:not(:empty) {
+  margin-bottom: 8px;
+}
+.planner .button:disabled {
+  opacity: 0.78;
+}
+.planner .task:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+@media (max-width: 960px) {
+  .plan-grid,
+  .plan-record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan-summary,
+  .plan-actions,
+  .short-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .plan-actions .badge {
+    align-self: start;
+  }
+  .plan-dates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .plan-record,
+  .short-row {
+    padding: 14px;
+  }
+}
+@media (max-width: 410px) {
+  .plan-dates {
+    grid-template-columns: 1fr;
+  }
+}
