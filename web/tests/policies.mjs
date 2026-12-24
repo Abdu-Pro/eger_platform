@@ -244,3 +244,50 @@ test("deleting the synthetic account clears its private rows only", async () => 
   await count(bob, tasks, 0);
   await count(null, catalog, 1);
 });
+
+test("staff RPCs expose only authorized projections and reject anonymous callers", async () => {
+  await deny(request(null, "select public.eger_staff_queue()"));
+  assert.deepEqual(
+    await request(alice, "select public.eger_staff_duty() as role"),
+    [{ role: null }],
+  );
+  assert.deepEqual(
+    await request(
+      editor,
+      "select public.eger_staff_queue() as queue",
+      [],
+      "aal1",
+    ),
+    [{ queue: [] }],
+  );
+  const { queue: rows } = (
+    await request(publisher, "select public.eger_staff_queue() as queue")
+  )[0];
+  assert.ok(rows.some((d) => d.state === "publish"));
+  assert.ok(rows.every((d) => !("author" in d)));
+  await deny(
+    request(
+      alice,
+      "select public.eger_staff_decide($1,'publish',true,true,null)",
+      [item],
+    ),
+  );
+});
+test("role revocation applies to existing verified claims", async () => {
+  await db.query("delete from eger_private.staff where actor=$1", [publisher]);
+  assert.deepEqual(
+    await request(publisher, "select public.eger_staff_duty() as role"),
+    [{ role: null }],
+  );
+  assert.deepEqual(
+    await request(publisher, "select public.eger_staff_queue() as queue"),
+    [{ queue: [] }],
+  );
+  await deny(
+    request(
+      publisher,
+      "select public.eger_staff_decide($1,'publish',true,true,null)",
+      [item],
+    ),
+  );
+});
