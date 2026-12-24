@@ -37,7 +37,12 @@ for label,patterns in [('migration',('migration','sqlstate')),('image or network
 PY
   exit 1
 fi
-"$cli" status --env --output-format text > "$workdir/connection.env" 2> "$workdir/status.err"
+echo 'Standard Docker-backed Supabase stack started.'
+if ! "$cli" status -o env > "$workdir/connection.env" 2> "$workdir/status.err"; then
+  echo 'Local status export failed; refusing to run account tests.'
+  exit 1
+fi
+echo 'Local status exported privately.'
 # Validate the provider endpoint is on loopback before touching any database.
 python - "$workdir/connection.env" <<'PY'
 import re,sys,urllib.parse
@@ -51,5 +56,6 @@ for names in [('API_URL','SUPABASE_URL'),('DB_URL','POSTGRES_URL')]:
   raise SystemExit('Expected a loopback-only test URL; refusing to continue.')
 print('Loopback-only test URLs verified.')
 PY
+echo 'Seeding fictional catalog entry.'
 "$cli" db query "insert into public.eger_catalog (college,cycle,display_name,source,checked_on) values ('qa-fictional','Fall 2027','Synthetic QA College','https://qa.invalid/catalog',current_date) on conflict do nothing" > "$workdir/seed.log" 2>&1
 python tests/supabase-auth-smoke.py "$workdir/connection.env"
