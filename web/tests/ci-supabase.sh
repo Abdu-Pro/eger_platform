@@ -23,8 +23,14 @@ if ! "$cli" start --runtime docker --preparation on-demand --eager --frozen -x r
   echo 'Supabase startup did not complete. No authentication results are available.'
   # Report a bounded diagnostic category only; the raw log may contain generated keys.
   python - "$workdir/start.log" <<'PY'
-import sys
-s=open(sys.argv[1],errors='replace').read().lower()
+import sys,re
+raw=open(sys.argv[1],errors='replace').read()
+s=raw.lower()
+for line in raw.splitlines()[-25:]:
+    if re.search(r'(?i)secret|token|password|api.?key|authorization|credential|jwt|cookie|postgres://',line): continue
+    line=re.sub(r'https?://[^\s"\']+', '[URL]', line)
+    line=re.sub(r'[A-Za-z0-9_+/=-]{28,}', '[redacted identifier]', line)
+    if line.strip():print('Startup:',line[:500])
 for label,patterns in [('migration',('migration','sqlstate')),('image or network',('image','download','network','pull')),('health check',('health','timed out')),('configuration',('config','frozen','lockfile')),('permission',('permission','denied'))]:
  if any(p in s for p in patterns):print('Startup diagnostic category:',label)
 PY
