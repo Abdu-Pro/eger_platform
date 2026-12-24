@@ -53,7 +53,7 @@ The default preview is disconnected. No real student information, publishing, in
 
 ## Isolated student desk
 
-The [backend runbook](BACKEND.md) describes the CI-only account chooser, private /student route and persistent sample checklist. The Windows preview never accepts real credentials.
+The [backend runbook](BACKEND.md) describes the CI-only account chooser, private /student route, persistent sample checklist, and synthetic signup, email confirmation and credential recovery. The Windows preview never accepts real credentials.
 
 ## Local database checks
 

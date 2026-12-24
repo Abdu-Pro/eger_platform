@@ -37,3 +37,11 @@ Based on b40c508 on develop/eger-2-foundation. Embedded PostgreSQL 19.0 via PGli
 [Run 51550495137](https://github.com/Abdu-Pro/eger_platform/actions/runs/51550495137) verified the application at 9ce7185 with Supabase Auth 2.200.0 and Chrome 158.0.8127.88. The audit found zero known npm vulnerabilities. Lint, type checking, build, 14 domain tests, 17 database tests, six disabled-session checks, 136 preview page checks, 32 direct Supabase checks and 38 application checks passed. The latter include two students, failed requests, authentication, separate targets and tasks, reload, logout, fresh login, expiry, and four widths in light and dark mode.
 
 See BACKEND.md for the isolated test steps. Production sign-in, staff integration and durable storage beyond the runner remain out of scope. Next review shared-device and account recovery behavior before extending authentication beyond test identities.
+
+## Internal 0.5.0 account lifecycle
+
+[CI run 51633449499](https://github.com/Abdu-Pro/eger_platform/actions/runs/51633449499) passed at 8b673ad on 24 December 2026. The unchanged lockfile dependencies reported zero known npm vulnerabilities; lint, type checking and production build passed. The verified suite covered 14 domain, 17 database policy, seven disabled-session, 136 responsive preview, 34 actual local Auth/PostgREST, 38 isolated application and 35 account-lifecycle checks (281 counted checks, excluding preview walkthroughs). The branch remains an internal development checkpoint, not a release.
+
+The isolated third synthetic account can register, confirm its local email, sign in, save a plan, change its password with fresh credentials, and recover through a single-use link. The test denies unconfirmed, invalid, expired and reused proofs, wrong passwords, external origins and caller-supplied addresses/redirects. A prior refresh token is rejected after recovery and the saved plan survives. The local per-process attempt limit is exercised; this is not a distributed production abuse-control system. The default preview remains disconnected.
+
+See BACKEND.md and SECURITY-CHECKLIST.md for reproduction and production gates. No actual user accounts, email delivery to remote addresses, hosted project or deployment.
