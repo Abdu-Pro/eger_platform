@@ -9,9 +9,10 @@ export SUPABASE_HOME="$workdir/supabase-home" SUPABASE_TELEMETRY_DISABLED=1 SUPA
 version=3.8.0
 archive="supabase_${version}_linux_amd64.tar.gz"
 base="https://github.com/supabase/cli/releases/download/v${version}"
-curl --fail --silent --show-error --location --retry 1 --max-time 120 "$base/checksums.txt" -o "$workdir/checksums.txt"
+# Pin the published GitHub release asset SHA-256, checked on 2026-12-24.
+expected=2400039a779e802bd6b347e153162b6bc22e9961d160e3fabe14d032a9dffc96
 curl --fail --silent --show-error --location --retry 1 --max-time 120 "$base/$archive" -o "$workdir/$archive"
-(cd "$workdir" && grep " $archive\$" checksums.txt | sha256sum --check -)
+(cd "$workdir" && printf '%s  %s\n' "$expected" "$archive" | sha256sum --check -)
 tar -xzf "$workdir/$archive" -C "$workdir" supabase
 cli="$workdir/supabase"
 "$cli" --version
@@ -28,7 +29,7 @@ import sys,re
 raw=open(sys.argv[1],errors='replace').read()
 s=raw.lower()
 for line in raw.splitlines()[-25:]:
-    if re.search(r'(?i)secret|token|password|api.?key|authorization|credential|jwt|cookie|postgres://',line): continue
+    if re.search(r'(?i)secret|token|password|api.?key|authorization|credential|jwt|cookie|postgres(?:ql)?://',line): continue
     line=re.sub(r'https?://[^\s"\']+', '[URL]', line)
     line=re.sub(r'[A-Za-z0-9_+/=-]{28,}', '[redacted identifier]', line)
     if line.strip():print('Startup:',line[:500])

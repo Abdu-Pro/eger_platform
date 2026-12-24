@@ -36,7 +36,7 @@ fixture={'college':'qa-fictional','cycle':'Fall 2027'}
 s,d=call('GET',catalog+'?select=college,cycle&college=eq.qa-fictional');check('guest reads reviewed synthetic catalog',s==200 and d==[fixture],s)
 s,d=call('GET',apps+'?select=*');check('guest cannot read private applications',s in (401,403),s)
 s,d=call('POST',catalog,body={'college':'qa-unreviewed','cycle':'Fall 2027','display_name':'QA bogus','source':'https://qa.invalid/catalog','checked_on':'2026-12-24'});check('guest cannot publish arbitrary catalog record',s in (401,403),s)
-s,d=call('POST','/auth/v1/signup',body={});check('anonymous signup disabled',s>=400,s)
+s,d=call('POST','/auth/v1/signup',body={});check('anonymous signup disabled',400<=s<500 and isinstance(d,dict) and d.get('error_code')=='anonymous_provider_disabled',s)
 run=secrets.token_hex(5); password='QA8!'+secrets.token_urlsafe(24)
 import time
 def confirm_fixture(address):
@@ -90,8 +90,8 @@ s,d=call('PATCH',tasks+'?owner_id=eq.'+ua,ta,{'done':True},pref);check('A comple
 s,d=call('GET','/rest/v1/drafts?select=*',ta,headers={'Accept-Profile':'eger_private'});check('private editorial schema excluded from external Data API',s in (400,401,403,404,406),s)
 s,d=call('GET',apps+'?select=*','invalid-token');check('fabricated bearer token rejected',s in (400,401,403),s)
 s,d=call('POST','/auth/v1/logout?scope=global',ta);check('A logout succeeds',s in (200,204),s)
-if ra:
- s,d=call('POST','/auth/v1/token?grant_type=refresh_token',body={'refresh_token':ra});check('A revoked refresh token denied',s in (400,401,403),s)
+check('A received refresh token before revocation',bool(ra))
+s,d=call('POST','/auth/v1/token?grant_type=refresh_token',body={'refresh_token':ra});check('A revoked refresh token denied',s in (400,401,403),s)
 s,d=call('POST','/auth/v1/token?grant_type=password',body={'email':ea,'password':password});check('A can sign back in with a new session',s==200 and isinstance(d,dict) and bool(d.get('access_token')),s); ta2=d['access_token']
 s,d=call('GET',apps+'?select=*',ta2);check('A personal target persists across sessions',s==200 and len(d)==1 and d[0]['admission_target']=='2027-01-02' and d[0]['owner_id']==ua,s)
 s,d=call('GET',tasks+'?select=*',ta2);check('A completed task persists across sessions',s==200 and len(d)==1 and d[0]['done']==True,s)
@@ -143,7 +143,7 @@ try:
     if r.status==200: break
   except Exception: time.sleep(.5)
  else: raise SystemExit('Test app unavailable')
- student=subprocess.Popen(['node','tests/student.mjs'])
+ student=subprocess.Popen(['node','tests/student.mjs'],env=dict(os.environ,EGER_TEST_PUBLIC_KEY=key))
  try:
   result=subprocess.run(['node','tests/lifecycle.mjs'],env=dict(os.environ,EGER_TEST_RUN=run,EGER_TEST_PUBLIC_KEY=key))
  finally:

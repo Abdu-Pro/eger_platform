@@ -38,7 +38,7 @@ async function shot(p, name) {
   });
 }
 try {
-  browser = await chromium.launch({ channel: "chrome" });
+  browser = await chromium.launch({ channel: "chrome", env: { PATH: process.env.PATH, HOME: process.env.HOME } });
   const a = await browser.newPage({ viewport: { width: 1440, height: 980 } });
   const b = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -117,8 +117,18 @@ try {
   );
   await click(a, "Save Northfield University");
   check("saved application", await text(a, "0 of 6 tasks"));
+  const key = process.env.EGER_TEST_PUBLIC_KEY;
+  const rest = "http://127.0.0.1:54321/rest/v1/eger_tasks";
+  const seeded = await a.request.post(rest, {
+    headers: { apikey: key, Authorization: "Bearer " + ck.value },
+    data: { college: "northfield", cycle: "Fall 2027", track: "admission", task: "english", done: false },
+  });
+  check("incomplete task can exist in owned plan", seeded.status() === 201);
+  await a.reload();
   await click(a, "Complete Verify English requirements");
   check("completed admission task", await text(a, "1 of 6 tasks"));
+  const repeated = await post(a, { action: "complete", college: "northfield", track: "admission", task: "english" });
+  check("completion is idempotent", repeated.status() === 303 && repeated.headers().location.endsWith("/student?state=saved"));
   await a.getByLabel("Admission target").fill("2027-01-10");
   await click(a, "Save admission date");
   await a.getByLabel("Funding target").fill("2027-01-04");
@@ -218,9 +228,11 @@ try {
   check("invalid identity never loads preview", await text(b, "Sign in again"));
   check("same origin and no browser errors", !unsafe);
   stage = "wait for short test token expiry";
-  const expiry = (await a.context().cookies()).find(
+  const fresh = (await a.context().cookies()).find(
     (c) => c.name === "eger-test",
-  ).expires;
+  );
+  check("fresh unrevoked token is accepted before expiry", fresh?.value && fresh.value !== ck.value && (await a.request.get(api)).status() === 200);
+  const expiry = fresh.expires;
   if (expiry > Date.now() / 1000 + 135) throw Error();
   await new Promise((resolve) =>
     setTimeout(resolve, Math.max(0, expiry * 1000 - Date.now() + 8000)),
@@ -228,7 +240,7 @@ try {
   await a
     .context()
     .addCookies([
-      { name: "eger-test", value: ck.value, url: base, httpOnly: true },
+      { name: "eger-test", value: fresh.value, url: base, httpOnly: true },
     ]);
   check(
     "provider rejects expired access token",

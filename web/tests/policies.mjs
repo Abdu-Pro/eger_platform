@@ -135,6 +135,10 @@ test("return requires a reason and blocks later publication", async () => {
   await deny(decide(publisher, id, "publish"));
   await deny(decide(reviewer, id, "approve"), "23505");
   await count(editor, history, 0);
+  const own = (await request(other, "select public.eger_staff_queue() as queue"))[0].queue;
+  assert.equal(own.find((d) => d.id === id).return_reason, "Check cycle");
+  const unrelated = (await request(editor, "select public.eger_staff_queue() as queue"))[0].queue;
+  assert.ok(!unrelated.some((d) => d.id === id));
 });
 test("review alone does not publish, even after role reassignment", async () => {
   await decide(reviewer, item, "approve");

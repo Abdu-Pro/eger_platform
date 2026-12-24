@@ -34,17 +34,21 @@ async function token(p) {
   return (await p.context().cookies()).find((c) => c.name === "eger-staff-test")
     ?.value;
 }
-async function rpc(p, name, body = {}) {
+async function rpc(p, name, body = {}, anonymous = false) {
   const t = await token(p);
+  if (!anonymous && !t) throw Error("Expected staff token missing");
   const headers = {
     apikey: key,
-    Authorization: "Bearer " + (t || key),
+    Authorization: "Bearer " + (anonymous ? key : t),
     "Content-Type": "application/json",
   };
   return p.request.post(rest + "/rpc/eger_staff_" + name, {
     headers,
     data: body,
   });
+}
+async function forbidden(response) {
+  return response.status() === 403 && (await response.json()).code === "42501";
 }
 function totp(secret) {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -74,10 +78,17 @@ const specimen = {
   verified_date: new Date().toISOString().slice(0, 10),
 };
 try {
-  browser = await chromium.launch({ channel: "chrome" });
+  browser = await chromium.launch({
+    channel: "chrome",
+    env: { PATH: process.env.PATH, HOME: process.env.HOME },
+  });
   const guest = await browser.newPage(),
     pages = {};
-  await guest.goto(base + "/staff/workspace");
+  await guest.goto(base + "/staff/content");
+  check("staff entry links to isolated desk", await guest.getByRole("link", { name: "Open isolated staff desk" }).isVisible());
+  await guest.getByRole("link", { name: "Open isolated staff desk" }).click();
+  await guest.waitForURL(base + "/staff/workspace");
+  check("isolated staff footer is accurate", await visible(guest, "Fictional accounts only in isolated tests"));
   check(
     "guest sees no private records",
     (await visible(guest, "Choose a synthetic staff account")) &&
@@ -96,7 +107,8 @@ try {
       })
     ).status() === 401,
   );
-  check("anonymous RPC denied", !(await rpc(guest, "queue")).ok());
+  const anon = await rpc(guest, "queue", {}, true);
+  check("anonymous RPC denied", [401, 403].includes(anon.status()) && (await anon.json()).code === "42501");
   await guest.request.post(base + "/api/session", {
     headers: { origin: base },
     form: { action: "login", student: "a" },
@@ -116,6 +128,9 @@ try {
     "student token cannot impersonate staff",
     (await post(guest, { action: "submit" })).status() === 401,
   );
+  check("student direct RPC cannot submit", await forbidden(await rpc(guest, "submit", specimen)));
+  check("student direct RPC sees no staff queue", JSON.stringify(await (await rpc(guest, "queue")).json()) === "[]");
+  check("student direct RPC cannot decide", await forbidden(await rpc(guest, "decide", { item: "00000000-0000-4000-8000-000000000001", action: "publish", source_ok: true, cycle_ok: true, note: null })));
   for (const role of ["editor", "reviewer", "publisher"]) {
     const p = (pages[role] = await browser.newPage({
       viewport: { width: 1366, height: 900 },
@@ -133,7 +148,7 @@ try {
     );
     check(
       role + " AAL1 cannot submit",
-      !(await rpc(p, "submit", specimen)).ok(),
+      await forbidden(await rpc(p, "submit", specimen)),
     );
     check(
       role + " AAL1 cannot perform review",
@@ -211,15 +226,15 @@ try {
   };
   check(
     "editor cannot publish directly",
-    !(await rpc(e, "decide", decision)).ok(),
+    await forbidden(await rpc(e, "decide", decision)),
   );
   check(
     "publisher cannot publish unreviewed draft",
-    !(await rpc(p, "decide", decision)).ok(),
+    await forbidden(await rpc(p, "decide", decision)),
   );
   check(
     "reviewer cannot submit",
-    !(await rpc(r, "submit", { ...specimen, college_id: "qa-forbidden" })).ok(),
+    await forbidden(await rpc(r, "submit", { ...specimen, college_id: "qa-forbidden" })),
   );
   await r.reload();
   check(
@@ -237,7 +252,7 @@ try {
   );
   check(
     "reviewer cannot publish directly",
-    !(await rpc(r, "decide", decision)).ok(),
+    await forbidden(await rpc(r, "decide", decision)),
   );
   await p.reload();
   check(
@@ -264,7 +279,8 @@ try {
       !("evidence" in publicRows[0]) &&
       !("author" in publicRows[0]),
   );
-  check("cannot publish twice", !(await rpc(p, "decide", decision)).ok());
+  const duplicate = await rpc(p, "decide", decision);
+  check("cannot publish twice", duplicate.status() === 409 && (await duplicate.json()).code === "23505");
   check(
     "staff page renders safe synthetic queue",
     (await p.locator("body").innerText()).includes(
@@ -275,6 +291,15 @@ try {
     path: "test-results/synthetic/staff.png",
     fullPage: true,
   });
+  // Prepare a different reviewed record that would otherwise be publishable.
+  const second = { ...specimen, college_id: "qa-revocation", name: "Synthetic Revocation College" };
+  const newDraft = await rpc(e, "submit", second);
+  check("second draft exists for revocation proof", newDraft.ok());
+  const secondId = await newDraft.json();
+  const approval = await rpc(r, "decide", { ...decision, item: secondId, action: "approve" });
+  check("second draft was independently approved", approval.ok());
+  const before = await token(p);
+  check("publisher token is current before revocation", before && (await (await rpc(p, "duty")).json()) === "publisher");
   // Execute only a fixed, validated role removal in the disposable local DB.
   const id = fixtures.publisher.id;
   if (!/^[a-f0-9-]{36}$/.test(id)) throw Error();
@@ -285,7 +310,7 @@ try {
   );
   check(
     "role revocation invalidates same AAL2 token",
-    (await (await rpc(p, "duty")).json()) === null,
+    (await token(p)) === before && (await (await rpc(p, "duty")).json()) === null,
   );
   check(
     "revoked staff sees no queue",
@@ -293,15 +318,19 @@ try {
   );
   check(
     "revoked staff cannot publish",
-    !(await rpc(p, "decide", decision)).ok(),
+    await forbidden(await rpc(p, "decide", { ...decision, item: secondId })),
   );
+  const unpublished = await guest.request.get(rest + "/eger_catalog?college=eq.qa-revocation&select=college", { headers: { apikey: key } });
+  check("revoked publisher created no catalog row", unpublished.ok() && JSON.stringify(await unpublished.json()) === "[]");
   await p.reload();
   check(
     "revoked staff UI denies queue",
     !(await visible(p, "Independent review")),
   );
   await click(r, "Sign out");
-  check("sign-out clears staff cookie", !(await token(r)));
+  check("sign-out clears staff cookie", !(await token(r)) && await visible(r, "Signed out."));
+  const badLogout = await post(r, { action: "logout" });
+  check("unconfirmed staff logout is reported", badLogout.status() === 303 && badLogout.headers().location.endsWith("?state=unconfirmed"));
   console.log("PASS: " + passed + " real staff browser and RPC checks");
 } catch {
   console.error("Staff checks failed at: " + stage);
