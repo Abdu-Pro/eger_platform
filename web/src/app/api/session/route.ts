@@ -54,7 +54,8 @@ export async function POST(req: Request) {
       res.cookies.delete(cookie);
       return res;
     }
-    if (action === "login" && body.size === 2) {
+    if (action === "login") {
+      if (body.size !== 2) return deny(400);
       const label = body.get("student");
       if (label !== "a" && label !== "b") return deny(400);
       const s = await login(c, label);
