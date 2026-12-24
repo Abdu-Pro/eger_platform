@@ -1,0 +1,73 @@
+from pathlib import Path
+from urllib import request, error, parse
+import sys, re, json, secrets
+v={}
+for line in Path(sys.argv[1]).read_text().splitlines():
+ m=re.match(r'([A-Z_]+)=(.*)',line.strip())
+ if m: v[m[1]]=m[2].strip('"\'')
+api=v.get('API_URL') or v.get('SUPABASE_URL')
+key=v.get('ANON_KEY') or v.get('PUBLISHABLE_KEY') or v.get('SUPABASE_PUBLISHABLE_KEY')
+assert api and key, 'Required local API URL or publishable key unavailable'
+url=parse.urlparse(api); assert url.hostname in ('127.0.0.1','localhost','::1'), 'Non-loopback API rejected'
+api=api.rstrip('/')
+client=request.build_opener(request.ProxyHandler({}))
+count=0
+def call(method,path,token=None,body=None,headers=None):
+ h={'apikey':key,'Accept':'application/json'}
+ if token: h['Authorization']='Bearer '+token
+ elif key.startswith('eyJ'): h['Authorization']='Bearer '+key
+ if body is not None:h['Content-Type']='application/json'
+ h.update(headers or {})
+ req=request.Request(api+path,data=json.dumps(body).encode() if body is not None else None,headers=h,method=method)
+ try:
+  with client.open(req,timeout=45) as r: status=r.status; raw=r.read()
+ except error.HTTPError as e: status=e.code;raw=e.read()
+ try: data=json.loads(raw) if raw else None
+ except Exception:data=None
+ return status,data
+
+def check(name,truth,status=None):
+ global count
+ if not truth: raise AssertionError(name+(' [HTTP '+str(status)+']' if status else ''))
+ count+=1;print(f'PASS {count:02d}: {name}',flush=True)
+
+catalog='/rest/v1/eger_catalog'; apps='/rest/v1/eger_applications'; tasks='/rest/v1/eger_tasks'; pref={'Prefer':'return=representation'}
+fixture={'college':'qa-fictional','cycle':'Fall 2027'}
+s,d=call('GET',catalog+'?select=college,cycle&college=eq.qa-fictional');check('guest reads reviewed synthetic catalog',s==200 and d==[fixture],s)
+s,d=call('GET',apps+'?select=*');check('guest cannot read private applications',s in (401,403),s)
+s,d=call('POST',catalog,body={'college':'qa-unreviewed','cycle':'Fall 2027','display_name':'QA bogus','source':'https://qa.invalid/catalog','checked_on':'2026-12-24'});check('guest cannot publish arbitrary catalog record',s in (401,403),s)
+s,d=call('POST','/auth/v1/signup',body={});check('anonymous signup disabled',s>=400,s)
+run=secrets.token_hex(5); password='QA8!'+secrets.token_urlsafe(24)
+users=[]
+for label in ('a','b'):
+ email=f'eger-qa-{label}-{run}@example.invalid'; s,d=call('POST','/auth/v1/signup',body={'email':email,'password':password});check(f'fictional user {label.upper()} receives valid auth session',s in (200,201) and isinstance(d,dict) and bool(d.get('access_token')) and bool(d.get('user',{}).get('id')),s);users.append((email,d['user']['id'],d['access_token'],d.get('refresh_token')))
+ea,ua,ta,ra=users[0];eb,ub,tb,rb=users[1]
+check('two synthetic identities are distinct',ua!=ub)
+s,d=call('POST',apps,ta,fixture,pref);check('A creates an owned application',s==201 and d[0]['owner_id']==ua,s)
+s,d=call('POST',apps,ta,fixture,pref);check('duplicate same-cycle application rejected',s==409,s)
+s,d=call('GET',apps+'?select=*',tb);check('B cannot see A application',s==200 and d==[],s)
+s,d=call('PATCH',apps+'?owner_id=eq.'+ua,tb,{'admission_target':'2027-01-01'},pref);check('B cannot update A application',s==200 and d==[],s)
+s,d=call('DELETE',apps+'?owner_id=eq.'+ua,tb,headers=pref);check('B cannot delete A application',s==200 and d==[],s)
+s,d=call('POST',apps,tb,{**fixture,'owner_id':ua},pref);check('B cannot forge A ownership',s in (401,403),s)
+s,d=call('POST',apps,tb,fixture,pref);check('B creates separate own plan for same cycle',s==201 and d[0]['owner_id']==ub,s)
+s,d=call('PATCH',apps+'?owner_id=eq.'+ua,ta,{'admission_target':'2027-01-02'},pref);check('A updates personal target',s==200 and len(d)==1 and d[0]['admission_target']=='2027-01-02',s)
+s,d=call('PATCH',apps+'?owner_id=eq.'+ua,ta,{'owner_id':ub},pref);check('ownership key is not changeable',s in (400,401,403),s)
+record={**fixture,'track':'admission','task':'route','done':False}
+s,d=call('POST',tasks,ta,record,pref);check('A creates own checklist task',s==201 and d[0]['owner_id']==ua,s)
+s,d=call('GET',tasks+'?select=*',tb);check('B cannot see A checklist task',s==200 and d==[],s)
+s,d=call('POST',tasks,tb,{**record,'owner_id':ua},pref);check('B cannot forge A checklist ownership',s in (401,403),s)
+s,d=call('POST',tasks,ta,{**record,'cycle':'Fall 2028'},pref);check('invalid cycle link rejected',s in (400,409),s)
+s,d=call('POST',tasks,ta,{**record,'task':'unapproved-task'},pref);check('invalid task rejected',s in (400,409),s)
+s,d=call('PATCH',tasks+'?owner_id=eq.'+ua,ta,{'done':True},pref);check('A completes own task',s==200 and len(d)==1 and d[0]['done']==True,s)
+s,d=call('GET','/rest/v1/drafts?select=*',ta,headers={'Accept-Profile':'eger_private'});check('private editorial schema excluded from external Data API',s in (400,401,403,404,406),s)
+s,d=call('GET',apps+'?select=*','invalid-token');check('fabricated bearer token rejected',s in (400,401,403),s)
+s,d=call('POST','/auth/v1/logout?scope=global',ta);check('A logout succeeds',s in (200,204),s)
+if ra:
+ s,d=call('POST','/auth/v1/token?grant_type=refresh_token',body={'refresh_token':ra});check('A revoked refresh token denied',s in (400,401,403),s)
+s,d=call('POST','/auth/v1/token?grant_type=password',body={'email':ea,'password':password});check('A can sign back in with a new session',s==200 and isinstance(d,dict) and bool(d.get('access_token')),s); ta2=d['access_token']
+s,d=call('GET',apps+'?select=*',ta2);check('A personal target persists across sessions',s==200 and len(d)==1 and d[0]['admission_target']=='2027-01-02' and d[0]['owner_id']==ua,s)
+s,d=call('GET',tasks+'?select=*',ta2);check('A completed task persists across sessions',s==200 and len(d)==1 and d[0]['done']==True,s)
+s,d=call('DELETE',apps+'?owner_id=eq.'+ua,ta2,headers=pref);check('A can remove own application',s==200 and len(d)==1,s)
+s,d=call('GET',tasks+'?select=*',ta2);check('application deletion cascades only own checklist',s==200 and d==[],s)
+s,d=call('GET',apps+'?select=*',tb);check('B plan survives A deletion',s==200 and len(d)==1 and d[0]['owner_id']==ub,s)
+print(f'PASS: {count} actual local Auth/PostgREST checks. No credentials printed.',flush=True)

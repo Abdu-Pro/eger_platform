@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Test-only GitHub-hosted runner. No linked project, persistent services or real users.
+set -euo pipefail
+umask 077
+: "${RUNNER_TEMP:?Requires ephemeral runner temporary directory}"
+: "${GITHUB_ACTIONS:?Requires GitHub Actions}"
+workdir=$(mktemp -d "$RUNNER_TEMP/eger-supabase.XXXXXX")
+export SUPABASE_HOME="$workdir/supabase-home" SUPABASE_TELEMETRY_DISABLED=1 SUPABASE_EXPERIMENTAL_STACK_ENABLED=1
+version=3.8.0
+archive="supabase_${version}_linux_amd64.tar.gz"
+base="https://github.com/supabase/cli/releases/download/v${version}"
+curl --fail --silent --show-error --location --retry 1 --max-time 120 "$base/checksums.txt" -o "$workdir/checksums.txt"
+curl --fail --silent --show-error --location --retry 1 --max-time 120 "$base/$archive" -o "$workdir/$archive"
+(cd "$workdir" && grep " $archive\$" checksums.txt | sha256sum --check -)
+tar -xzf "$workdir/$archive" -C "$workdir" supabase
+cli="$workdir/supabase"
+"$cli" --version
+docker version --format 'Docker server: {{.Server.Version}}'
+cleanup(){ if "$cli" stop > "$workdir/stop.log" 2>&1; then echo 'Ephemeral Supabase stack stopped.'; else echo 'Stack stop did not confirm; ephemeral runner will be discarded.'; fi; }
+trap cleanup EXIT
+# Do not print CLI connection strings, even though all keys are short-lived test values.
+if ! "$cli" start --runtime docker --preparation on-demand --eager --frozen -x realtime,storage,functions,studio,analytics,pooler > "$workdir/start.log" 2>&1; then
+  echo 'Supabase startup did not complete. No authentication results are available.'
+  # Report a bounded diagnostic category only; the raw log may contain generated keys.
+  python - "$workdir/start.log" <<'PY'
+import sys
+s=open(sys.argv[1],errors='replace').read().lower()
+for label,patterns in [('migration',('migration','sqlstate')),('image or network',('image','download','network','pull')),('health check',('health','timed out')),('configuration',('config','frozen','lockfile')),('permission',('permission','denied'))]:
+ if any(p in s for p in patterns):print('Startup diagnostic category:',label)
+PY
+  exit 1
+fi
+"$cli" status --env --output-format text > "$workdir/connection.env" 2> "$workdir/status.err"
+# Validate the provider endpoint is on loopback before touching any database.
+python - "$workdir/connection.env" <<'PY'
+import re,sys,urllib.parse
+v={}
+for line in open(sys.argv[1]):
+ m=re.match(r'([A-Z_]+)=(.*)',line.strip())
+ if m:v[m[1]]=m[2].strip('"\'')
+for names in [('API_URL','SUPABASE_URL'),('DB_URL','POSTGRES_URL')]:
+ candidate=next((v[k] for k in names if k in v),None)
+ if not candidate or urllib.parse.urlparse(candidate).hostname not in ('localhost','127.0.0.1','::1'):
+  raise SystemExit('Expected a loopback-only test URL; refusing to continue.')
+print('Loopback-only test URLs verified.')
+PY
+"$cli" db query "insert into public.eger_catalog (college,cycle,display_name,source,checked_on) values ('qa-fictional','Fall 2027','Synthetic QA College','https://qa.invalid/catalog',current_date) on conflict do nothing" > "$workdir/seed.log" 2>&1
+python tests/supabase-auth-smoke.py "$workdir/connection.env"

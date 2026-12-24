@@ -1,0 +1,25 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Isolated CI fixture only; never apply this configuration to a hosted project.
+  "project_id": "eger-ci-test",
+  "api": {
+    "enabled": true,
+    "schemas": ["public"],
+    "extra_search_path": ["public", "extensions"],
+    "auto_expose_new_tables": false
+  },
+  "db": {
+    "major_version": 17,
+    "seed": { "enabled": false }
+  },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:3000",
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    "minimum_password_length": 12,
+    "email": { "enabled": true, "enable_confirmations": false }
+  },
+  "local_smtp": { "enabled": true },
+  "experimental": { "stack": { "enabled": true } }
+}
