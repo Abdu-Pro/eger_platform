@@ -5,7 +5,7 @@ umask 077
 : "${RUNNER_TEMP:?Requires ephemeral runner temporary directory}"
 : "${GITHUB_ACTIONS:?Requires GitHub Actions}"
 workdir=$(mktemp -d "$RUNNER_TEMP/eger-supabase.XXXXXX")
-export SUPABASE_HOME="$workdir/supabase-home" SUPABASE_TELEMETRY_DISABLED=1 SUPABASE_EXPERIMENTAL_STACK_ENABLED=1
+export SUPABASE_HOME="$workdir/supabase-home" SUPABASE_TELEMETRY_DISABLED=1 SUPABASE_EXPERIMENTAL_STACK_ENABLED=0
 version=3.8.0
 archive="supabase_${version}_linux_amd64.tar.gz"
 base="https://github.com/supabase/cli/releases/download/v${version}"
@@ -16,10 +16,11 @@ tar -xzf "$workdir/$archive" -C "$workdir" supabase
 cli="$workdir/supabase"
 "$cli" --version
 docker version --format 'Docker server: {{.Server.Version}}'
-cleanup(){ if "$cli" stop > "$workdir/stop.log" 2>&1; then echo 'Ephemeral Supabase stack stopped.'; else echo 'Stack stop did not confirm; ephemeral runner will be discarded.'; fi; }
+docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 eger-ci-local >/dev/null
+cleanup(){ if "$cli" stop > "$workdir/stop.log" 2>&1; then echo 'Ephemeral Supabase stack stopped.'; else echo 'Stack stop did not confirm; ephemeral runner will be discarded.'; fi; docker network rm eger-ci-local >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 # Do not print CLI connection strings, even though all keys are short-lived test values.
-if ! "$cli" start --runtime docker --preparation on-demand --eager --frozen -x realtime,storage,functions,studio,analytics,pooler > "$workdir/start.log" 2>&1; then
+if ! "$cli" start --network-id eger-ci-local -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta > "$workdir/start.log" 2>&1; then
   echo 'Supabase startup did not complete. No authentication results are available.'
   # Report a bounded diagnostic category only; the raw log may contain generated keys.
   python - "$workdir/start.log" <<'PY'

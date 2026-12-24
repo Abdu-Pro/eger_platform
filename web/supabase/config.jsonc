@@ -4,12 +4,15 @@
   "project_id": "eger-ci-test",
   "api": {
     "enabled": true,
+    "port": 54321,
     "schemas": ["public"],
     "extra_search_path": ["public", "extensions"],
     "auto_expose_new_tables": false
   },
   "db": {
     "major_version": 17,
+    "port": 54322,
+    "shadow_port": 54320,
     "seed": { "enabled": false }
   },
   "auth": {
@@ -20,6 +23,6 @@
     "minimum_password_length": 12,
     "email": { "enabled": true, "enable_confirmations": false }
   },
-  "local_smtp": { "enabled": true },
-  "experimental": { "stack": { "enabled": true } }
+  "local_smtp": { "enabled": true, "port": 54324 },
+  "experimental": { "stack": { "enabled": false } }
 }
