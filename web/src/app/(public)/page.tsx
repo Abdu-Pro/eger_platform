@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Head, Panel } from "@/components/ui";
 import Search from "next/form";
-export default function Discover() {
+import { config } from "@/server/student";
+export default async function Discover() {
+  const desk = (await config()) ? "/student" : "/app/colleges";
   return (
     <>
       <Head
@@ -9,7 +11,7 @@ export default function Discover() {
         title="A clearer way to college."
         copy="Explore options, understand funding, and organize applications in one place."
       >
-        <Link className="button dark" href="/app/colleges">
+        <Link className="button dark" href={desk}>
           Open student desk ↗
         </Link>
       </Head>
@@ -47,7 +49,7 @@ export default function Discover() {
             <Link className="button secondary" href="/compare">
               Compare two colleges
             </Link>
-            <Link className="button secondary" href="/app/colleges">
+            <Link className="button secondary" href={desk}>
               Manage applications
             </Link>
           </Panel>

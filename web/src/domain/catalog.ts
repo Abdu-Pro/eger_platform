@@ -26,6 +26,7 @@ export type Datum = {
 type Coverage = Record<(typeof costs)[number], Datum>;
 export type College = {
   id: string;
+  publication?: { source: string; checkedOn: string; cycle: string; stale: boolean };
   name: string;
   program: string;
   funding: Datum;
@@ -182,8 +183,8 @@ export function evidenceNote(value: Datum) {
     (e.status === "stale" ? " Prior cycle. Verify again before use." : "")
   );
 }
-export function filter(query: string, status: string) {
-  return colleges.filter(
+export function filter(query: string, status: string, items = colleges) {
+  return items.filter(
     (c) =>
       (!status || c.funding.state === status) &&
       [c.name, c.program]
@@ -200,7 +201,7 @@ export function toggle(ids: string[], id: string, max = Infinity) {
       ? [...ids, id]
       : ids;
 }
-export function pair(ids: string[]) {
-  const rows = colleges.filter((c) => ids.includes(c.id));
+export function pair(ids: string[], items = colleges) {
+  const rows = items.filter((c) => ids.includes(c.id));
   return ids.length === 2 && rows.length === 2 ? rows : [];
 }

@@ -1,7 +1,8 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
-import { colleges, cycle } from "@/domain/catalog";
+import { cycle } from "@/domain/catalog";
+import { currentPublished, type Published } from "@/domain/published";
 import { tasksFor, validTarget, type Application } from "@/domain/planner";
 
 export const origin = "http://127.0.0.1:3314";
@@ -90,16 +91,19 @@ export async function session(c: Settings) {
   return { db, label, id: user.id };
 }
 type Identity = NonNullable<Awaited<ReturnType<typeof session>>>;
+export async function published(db: ReturnType<typeof client>) {
+  const {data,error} = await db.from("eger_catalog")
+    .select("college,cycle,display_name,source,checked_on,admission_date,admission_source,aid_date,aid_source")
+    .eq("cycle",cycle).order("college").limit(250);
+  if (error || !data || data.length === 250) throw Error("Catalog unavailable");
+  return currentPublished(data as Published[],new Date().toISOString().slice(0,10));
+}
 export async function plans({ db, id }: Identity): Promise<Application[]> {
   const { data, error } = await db
     .from("eger_applications")
     .select("college,admission_target,funding_target,eger_tasks(task,done)")
     .eq("owner_id", id)
     .eq("cycle", cycle)
-    .in(
-      "college",
-      colleges.map((i) => i.id),
-    )
     .order("college");
   if (error) throw Error("Planner unavailable");
   return data.map((row) => ({
@@ -118,11 +122,11 @@ export async function mutate({ db, id }: Identity, form: URLSearchParams) {
     track = form.get("track"),
     task = form.get("task"),
     date = form.get("date");
-  const item = colleges.find((i) => i.id === college);
+  const item = (await published(db)).find((i) => i.id === college);
   if (!item) return false;
   const row = { college: item.id, cycle, owner_id: id };
   const apps = db.from("eger_applications");
-  if (action === "save" && form.size === 2) {
+  if (action === "save" && form.size === 2 && !item.publication?.stale) {
     const r = await apps.insert(row).select("college").single();
     return !r.error;
   }

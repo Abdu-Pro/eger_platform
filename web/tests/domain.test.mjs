@@ -152,3 +152,16 @@ test("removing and recreating never restores deleted progress", () => {
   assert.deepEqual(removed, []);
   assert.deepEqual(update(removed, start), initial);
 });
+
+test("published date-only facts preserve provenance and expire after 90 days", async()=>{
+  const {publishedCollege}=await import("../src/domain/published.ts");
+  const row={college:"qa-test",cycle:"Fall 2027",display_name:"QA Test",source:"https://qa.invalid/catalog",checked_on:"2026-12-25",admission_date:"2027-02-12",admission_source:"https://qa.invalid/admission",aid_date:null,aid_source:null};
+  const fresh=publishedCollege(row,"2026-12-25");
+  assert.equal(fresh.facts[2].dateISO,"2027-02-12");
+  assert.equal(fresh.facts[2].evidence.source,row.admission_source);
+  assert.equal(fresh.facts[3].state,"unknown");
+  assert.equal(fresh.funding.state,"unknown");
+  const stale=publishedCollege(row,"2027-03-26");
+  assert.equal(stale.facts[2].state,"stale");
+  assert.equal(stale.facts[2].dateISO,undefined);
+});

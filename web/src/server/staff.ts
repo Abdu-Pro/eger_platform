@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { client, config } from "@/server/student";
+import { validTarget } from "@/domain/planner";
 
 export const staffCookie = "eger-staff-test";
 export const staffPath = "/staff/workspace";
@@ -86,6 +87,8 @@ export type Draft = {
   checked_on: string;
   state: string;
   return_reason: string | null;
+  admission_date: string | null; admission_source: string | null;
+  aid_date: string | null; aid_source: string | null;
 };
 type Identity = NonNullable<Awaited<ReturnType<typeof staffIdentity>>>;
 export async function queue(who: Identity): Promise<Draft[]> {
@@ -96,7 +99,7 @@ export async function queue(who: Identity): Promise<Draft[]> {
 }
 export async function staffMutation(who: Identity, body: URLSearchParams) {
   const action = body.get("action");
-  if (who.role === "editor" && action === "submit" && body.size === 7) {
+  if (who.role === "editor" && action === "submit" && (body.size === 7 || body.size === 11)) {
     const college = body.get("college"),
       name = body.get("name"),
       evidence = body.get("evidence"),
@@ -118,13 +121,21 @@ export async function staffMutation(who: Identity, body: URLSearchParams) {
       !/^\d{4}-\d{2}-\d{2}$/.test(date)
     )
       return false;
-    const { error } = await who.db.rpc("eger_staff_submit", {
+    const admission = body.get("admission"), admissionUrl = body.get("admission_url"),
+      aid = body.get("aid"), aidUrl = body.get("aid_url");
+    const validPair = (d: string | null, u: string | null) =>
+      d !== null && u !== null && ((!d && !u) ||
+        (validTarget(d) && d >= "2000-01-01" && d <= "2099-12-31" &&
+         u.length <= 200 && /^https:\/\/[a-z0-9-]+\.invalid\/[a-z0-9/-]+$/.test(u)));
+    if (body.size === 11 && (!validPair(admission,admissionUrl) || !validPair(aid,aidUrl))) return false;
+    const { error } = await who.db.rpc(body.size === 11 ? "eger_staff_submit_dates" : "eger_staff_submit", {
       college_id: college,
       intake: cycle,
       name,
       source_url: source,
       evidence_note: evidence,
       verified_date: date,
+      ...(body.size === 11 ? {admission:admission || null,admission_url:admissionUrl || null,aid:aid || null,aid_url:aidUrl || null} : {}),
     });
     return !error;
   }

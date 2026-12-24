@@ -125,6 +125,11 @@ export default async function Page({
                 <label>
                   Checked on (UTC) <input name="date" type="date" required />
                 </label>
+                <p>Optional calendar dates. Supply a separate fictional source for each known date; leave both fields blank if unknown. No closing hour is inferred.</p>
+                <label>Admission deadline <input name="admission" type="date" /></label>
+                <label>Admission deadline source <input name="admission_url" type="url" maxLength={200} /></label>
+                <label>Aid deadline <input name="aid" type="date" /></label>
+                <label>Aid deadline source <input name="aid_url" type="url" maxLength={200} /></label>
                 <input type="hidden" name="cycle" value="Fall 2027" />
                 <button className="button primary" name="action" value="submit">
                   Submit for review
@@ -143,13 +148,15 @@ export default async function Page({
                   {d.source} · {d.checked_on}
                 </p>
                 <p>{d.evidence}</p>
+                <p>Admission date: {d.admission_date ?? "Unknown"} {d.admission_source}</p>
+                <p>Aid date: {d.aid_date ?? "Unknown"} {d.aid_source}</p>
                 {d.state === "return" && d.return_reason && <p>Correction requested: {d.return_reason}</p>}
                 {((who.role === "reviewer" && d.state === "pending") ||
                   (who.role === "publisher" && d.state === "approve")) && (
                   <form method="post" action={api} className="stack">
                     <input type="hidden" name="item" value={d.id} />
                     <label>
-                      Source checked{" "}
+                      All supplied sources and dates checked{" "}
                       <select name="source_ok">
                         <option value="no">Not yet</option>
                         <option value="yes">Yes</option>

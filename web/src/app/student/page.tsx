@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { Head, Panel } from "@/components/ui";
-import { config, session, plans } from "@/server/student";
-import { colleges, cycle } from "@/domain/catalog";
+import { Head, Panel, Fact } from "@/components/ui";
+import { config, session, plans, published } from "@/server/student";
+import { cycle } from "@/domain/catalog";
 import { summary, tasksFor, targetNote } from "@/domain/planner";
 import "@/features/student/planner.css";
 export const dynamic = "force-dynamic";
@@ -30,8 +30,8 @@ export default async function Page({
     );
   const who = await session(c).catch(() => undefined);
   if (who === null) redirect("/sign-in?state=expired");
-  const saved = who && (await plans(who).catch(() => undefined));
-  if (!who || !saved)
+  const data = who && (await Promise.all([plans(who),published(who.db)]).catch(() => undefined));
+  if (!who || !data)
     return (
       <Panel title="Could not load saved plans">
         <p role="alert">
@@ -40,8 +40,9 @@ export default async function Page({
         <Exit />
       </Panel>
     );
+  const [saved,colleges] = data;
   const { state } = await searchParams;
-  const available = colleges.filter((i) => !saved.some((p) => p.id === i.id));
+  const available = colleges.filter((i) => !i.publication?.stale && !saved.some((p) => p.id === i.id));
   return (
     <div className="planner">
       <Head
@@ -73,7 +74,8 @@ export default async function Page({
         </p>
       )}
       {saved.map((plan) => {
-        const item = colleges.find((i) => i.id === plan.id)!;
+        const item = colleges.find((i) => i.id === plan.id);
+        if (!item) return <Panel key={plan.id} title={plan.id}><p>Published details unavailable. Your saved records remain in Privacy &amp; data.</p></Panel>;
         const progress = summary(item, plan);
         return (
           <section key={item.id}>
@@ -100,10 +102,8 @@ export default async function Page({
                 );
                 return (
                   <Panel key={track} title={title + " checklist"}>
-                    <p>
-                      Sample deadline ·{" "}
-                      {due.state === "unknown" ? "Unknown" : due.text}
-                    </p>
+                    <p>Published fictional deadline</p>
+                    <Fact value={due} />
                     <form className="stack" action="/api/session" method="post">
                       {fields}
                       <label className="field">

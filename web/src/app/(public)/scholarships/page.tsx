@@ -1,7 +1,9 @@
 import { Head } from "@/components/ui";
-import { colleges, cycle } from "@/domain/catalog";
+import { cycle } from "@/domain/catalog";
+import { catalog } from "@/server/catalog";
 import { Award } from "@/features/public/funding";
-export default function Page() {
+export default async function Page() {
+  const {items} = await catalog();
   return (
     <>
       <Head
@@ -14,7 +16,7 @@ export default function Page() {
         Eligibility is never inferred from a missing source.
       </p>
       <div className="funding-grid">
-        {colleges.map((item) => (
+        {items.map((item) => (
           <Award item={item} list key={item.id} />
         ))}
       </div>

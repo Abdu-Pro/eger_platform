@@ -209,6 +209,10 @@ try {
     .getByRole("textbox", { name: "Evidence note" })
     .fill(specimen.evidence_note);
   await e.locator('input[name="date"]').fill(specimen.verified_date);
+  await e.locator('input[name="admission"]').fill("2027-02-12");
+  await e.locator('input[name="admission_url"]').fill("https://qa.invalid/admission");
+  await e.locator('input[name="aid"]').fill("2027-02-01");
+  await e.locator('input[name="aid_url"]').fill("https://qa.invalid/aid");
   await click(e, "Submit for review");
   check(
     "editor creates immutable fictional draft",
@@ -217,6 +221,10 @@ try {
   const rows = await (await rpc(e, "queue")).json();
   const item = rows.find((d) => d.college === specimen.college_id)?.id;
   check("editor sees own draft", Boolean(item));
+  await guest.goto(base + "/colleges/meadow");
+  check("stale source shown as requiring fresh review", await visible(guest,"Needs fresh review (previous date: 2027-03-12)"));
+  await guest.goto(base + "/colleges");
+  check("unreviewed draft absent from public directory", !(await visible(guest,specimen.name)));
   const decision = {
     item,
     action: "publish",
@@ -254,6 +262,8 @@ try {
     "reviewer cannot publish directly",
     await forbidden(await rpc(r, "decide", decision)),
   );
+  await guest.reload();
+  check("approved but unpublished draft absent", !(await visible(guest,specimen.name)));
   await p.reload();
   check(
     "publisher sees reviewed draft",
@@ -279,6 +289,26 @@ try {
       !("evidence" in publicRows[0]) &&
       !("author" in publicRows[0]),
   );
+  check("both date facts published with distinct sources", publicRows[0].admission_date==="2027-02-12" && publicRows[0].aid_date==="2027-02-01" && publicRows[0].admission_source==="https://qa.invalid/admission" && publicRows[0].aid_source==="https://qa.invalid/aid");
+  await guest.goto(base + "/colleges/" + specimen.college_id);
+  check("public profile renders published dates without inferred time", await visible(guest,"2027-02-12 (date only; closing time and zone unknown)") && await visible(guest,"2027-02-01 (date only; closing time and zone unknown)"));
+  await guest.screenshot({path:"test-results/synthetic/catalog.png",fullPage:true});
+  await guest.goto(base + "/colleges");
+  await guest.getByRole("checkbox",{name:"Compare "+specimen.name}).check();
+  await guest.getByRole("checkbox",{name:"Compare Northfield University"}).check();
+  await guest.getByRole("link",{name:"Compare two",exact:false}).first().click();
+  await guest.waitForURL(base+"/compare");
+  check("public comparison includes the new reviewed dates", await visible(guest,"2027-02-12") && await visible(guest,"2027-01-15"));
+  await guest.goto(base + "/student");
+  check("stale college is not offered for a new save", !(await guest.getByRole("button",{name:"Save Meadow Institute",exact:true}).count()));
+  const currentStudent=(await guest.context().cookies()).find(c=>c.name==="eger-test")?.value;
+  check("student still signed in for stale direct API test",Boolean(currentStudent));
+  const staleSave=await guest.request.post(rest+"/eger_applications",{headers:{apikey:key,Authorization:"Bearer "+currentStudent},data:{college:"meadow",cycle:"Fall 2027"}});
+  check("stale college direct save denied by RLS",await forbidden(staleSave));
+
+  check("newly published record available to student", await guest.getByRole("button",{name:"Save "+specimen.name,exact:true}).isVisible());
+  await click(guest,"Save "+specimen.name);
+  check("student reads same published dates", await visible(guest,"2027-02-12") && await visible(guest,"2027-02-01"));
   const duplicate = await rpc(p, "decide", decision);
   check("cannot publish twice", duplicate.status() === 409 && (await duplicate.json()).code === "23505");
   check(

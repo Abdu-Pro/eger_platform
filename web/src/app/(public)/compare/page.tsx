@@ -1,1 +1,6 @@
-export { Compare as default } from "@/features/public/catalog";
+import { Compare } from "@/features/public/catalog";
+import { catalog } from "@/server/catalog";
+export default async function Page() {
+  const {items,connected} = await catalog();
+  return <Compare items={items} connected={connected}/>;
+}

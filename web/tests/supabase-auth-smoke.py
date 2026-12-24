@@ -98,6 +98,7 @@ s,d=call('GET',tasks+'?select=*',ta2);check('A completed task persists across se
 s,d=call('DELETE',apps+'?owner_id=eq.'+ua,ta2,headers=pref);check('A can remove own application',s==200 and len(d)==1,s)
 s,d=call('GET',tasks+'?select=*',ta2);check('application deletion cascades only own checklist',s==200 and d==[],s)
 s,d=call('GET',apps+'?select=*',tb);check('B plan survives A deletion',s==200 and len(d)==1 and d[0]['owner_id']==ub,s)
+s,d=call('DELETE',apps+'?owner_id=eq.'+ub,tb,headers=pref);check('B clears API-only fixture before browser tests',s==200 and len(d)==1,s)
 print(f'PASS: {count} actual local Auth/PostgREST checks. No credentials printed.',flush=True)
 
 # Run the built Next app with only the generated fixture credentials and public key.

@@ -9,6 +9,7 @@ import { usePlan } from "@/components/workspace";
 export function Save({ item }: { item: College }) {
   const { saved, save } = usePlan();
   const on = saved.includes(item.id);
+  if (item.publication) return <Link className="button secondary" href="/student">Open student plan</Link>;
   return (
     <button
       aria-label={(on ? "Unsave " : "Save ") + item.name}
@@ -36,20 +37,21 @@ function Select({ item }: { item: College }) {
     </label>
   );
 }
-export function Explore() {
+export function Explore({items}: {items: College[]}) {
   const params = useSearchParams();
   return (
     <Results
+      items={items}
       key={params.toString()}
       initial={(params.get("q") ?? "").slice(0, 64)}
     />
   );
 }
-function Results({ initial }: { initial: string }) {
+function Results({ initial,items }: { initial: string; items: College[] }) {
   const [q, setQ] = useState(initial),
     [status, setStatus] = useState("");
   const { selected, select } = usePlan(),
-    rows = filter(q, status);
+    rows = filter(q, status, items);
   function reset() {
     setStatus("");
     setQ("");
@@ -125,6 +127,7 @@ function Results({ initial }: { initial: string }) {
                     {item.name}
                   </Link>
                 </h2>
+                {item.publication?.stale && <p className="notice">Stale record. Verify again.</p>}
                 <div className="meta">{item.program} · Fall 2027</div>
                 <div className="facts">
                   <div>
@@ -148,9 +151,9 @@ function Results({ initial }: { initial: string }) {
     </>
   );
 }
-export function Compare() {
+export function Compare({items,connected}: {items: College[];connected:boolean}) {
   const { selected } = usePlan(),
-    rows = pair(selected);
+    rows = pair(selected, items);
   return (
     <>
       <Head
@@ -198,7 +201,7 @@ export function Compare() {
           </tbody>
         </table>
       )}
-      <Link href="/app/colleges" className="button primary">
+      <Link href={connected ? "/student" : "/app/colleges"} className="button primary">
         View my plan →
       </Link>
     </>
@@ -226,12 +229,13 @@ export function Profile({ item }: { item: College }) {
         >
           {selected.length === 2 ? "Compare two →" : "Choose colleges"}
         </Link>
-        <Link className="button secondary" href="/app/colleges">
+        <Link className="button secondary" href={item.publication ? "/student" : "/app/colleges"}>
           My plan
         </Link>
       </div>
       <div className="detail-grid dossier">
         <div className="stack">
+          {item.publication && <Panel title="Catalog evidence"><p>{item.publication.source} · {item.publication.cycle} · Checked {item.publication.checkedOn}</p><p>{item.publication.stale ? "Stale record. Verify again before relying on it." : "Independently published fictional evidence."}</p></Panel>}
           <Panel title="Application deadlines">
             <Dates item={item} />
           </Panel>

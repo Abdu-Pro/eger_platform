@@ -1,9 +1,11 @@
 import { Suspense } from "react";
 import { Explore } from "@/features/public/catalog";
-export default function Page() {
+import { catalog } from "@/server/catalog";
+export default async function Page() {
+  const {items} = await catalog();
   return (
     <Suspense fallback={<p role="status">Loading colleges…</p>}>
-      <Explore />
+      <Explore items={items} />
     </Suspense>
   );
 }
