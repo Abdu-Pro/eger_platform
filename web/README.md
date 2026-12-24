@@ -62,3 +62,7 @@ Run `npm run test:db` after setup. With the production preview on port 3314 run 
 ## Security review before changes
 
 Follow the [development security gate](SECURITY-CHECKLIST.md) for code and dependency changes, including focused negative tests and current online advisory checks.
+
+## Isolated editorial desk
+
+Open staff content in the isolated CI app, then choose **Open isolated staff desk**. A synthetic role requires its pre-enrolled authenticator. The editor submits fictional evidence, a reviewer approves it, and an independent publisher completes the test projection. The default preview keeps access disabled. See BACKEND.md and CHECKPOINT.md for authorization boundaries, verified checks and remaining production gates.
