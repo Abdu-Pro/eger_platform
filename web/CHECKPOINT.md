@@ -31,3 +31,9 @@ Next recommended check is a physical phone and screen reader walkthrough. Review
 ## Local backend foundation (internal 0.3.0)
 
 Based on b40c508 on develop/eger-2-foundation. Embedded PostgreSQL 19.0 via PGlite 0.6.4 passed 17 policy and integrity tests. Four HTTP checks verified unavailable session and logout responses. Lint, type checking, 14 domain tests, the production build and 136 Chrome page checks with 24 walkthroughs passed. The Studio preview stays disconnected. See BACKEND.md for reproduction and remaining Supabase Auth, API and privacy gates.
+
+## Internal 0.4.0 student integration
+
+[Run 51550495137](https://github.com/Abdu-Pro/eger_platform/actions/runs/51550495137) verified the application at 9ce7185 with Supabase Auth 2.200.0 and Chrome 158.0.8127.88. The audit found zero known npm vulnerabilities. Lint, type checking, build, 14 domain tests, 17 database tests, six disabled-session checks, 136 preview page checks, 32 direct Supabase checks and 38 application checks passed. The latter include two students, failed requests, authentication, separate targets and tasks, reload, logout, fresh login, expiry, and four widths in light and dark mode.
+
+See BACKEND.md for the isolated test steps. Production sign-in, staff integration and durable storage beyond the runner remain out of scope. Next review shared-device and account recovery behavior before extending authentication beyond test identities.

@@ -2,6 +2,11 @@
 
 These versions track the internal preview. No GitHub release or tag accompanies this milestone.
 
+## 0.4.0
+
+- Connected the isolated student desk to local Supabase Auth and owner-scoped planning. Default preview behavior remains independent.
+- Verified two synthetic browser sessions, planner persistence, negative requests, sign-out and expiry in the development workflow.
+
 ## 0.3.0
 
 - Added versioned catalog and planner migrations, owner isolation and independent editorial decisions.

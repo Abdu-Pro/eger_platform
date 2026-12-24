@@ -44,12 +44,16 @@ The four synthetic profiles use a shared catalog. Admission and funding deadline
 
 ## Structure and boundaries
 
-- `src/app` contains public, student and staff route groups. These organize the UI only. All views are public previews.
+- `src/app` contains public, student and staff route groups. These organize the UI only. The separate /student route requires a verified test identity in the isolated workflow.
 - `src/features` contains the catalog, planning and editorial views. `src/domain` defines synthetic examples and selection rules.
 - `src/components` provides the shared navigation, theme control and evidence disclosures. `studio.css` and `app.css` implement the light and dark palettes.
 - Inter, Unbounded and Noto Sans Ethiopic are self-hosted in WOFF2 format. See the corresponding SIL Open Font License notices in `public/fonts`.
 
-No authentication, real student information, publishing, institutional data feeds or application submissions are implemented. See [the checkpoint](CHECKPOINT.md) for verification scope.
+The default preview is disconnected. No real student information, publishing, institutional data feeds or application submissions are implemented. See [the checkpoint](CHECKPOINT.md) for verification scope.
+
+## Isolated student desk
+
+The [backend runbook](BACKEND.md) describes the CI-only account chooser, private /student route and persistent sample checklist. The Windows preview never accepts real credentials.
 
 ## Local database checks
 
