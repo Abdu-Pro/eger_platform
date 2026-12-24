@@ -29,3 +29,13 @@ for (const method of ["GET", "POST", "DELETE"]) {
     );
   }
 }
+
+test("disabled account cannot register or send recovery mail", async () => {
+  const r = await fetch("http://127.0.0.1:3314/api/account", {
+    method: "POST",
+    body: new URLSearchParams({ action: "request" }),
+  });
+  assert.equal(r.status, 503);
+  assert.match(r.headers.get("cache-control"), /no-store/);
+  assert.equal(r.headers.has("set-cookie"), false);
+});

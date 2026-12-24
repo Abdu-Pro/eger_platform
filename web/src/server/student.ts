@@ -33,7 +33,7 @@ export async function config() {
   };
 }
 type Settings = NonNullable<Awaited<ReturnType<typeof config>>>;
-function client(c: Settings, token?: string) {
+export function client(c: Settings, token?: string) {
   return createClient(url, c.key, {
     auth: {
       autoRefreshToken: false,
@@ -83,8 +83,9 @@ export async function session(c: Settings) {
   } = await db.auth.getUser(token);
   if (error && (!error.status || error.status >= 500))
     throw Error("Identity service unavailable");
-  if (error || !user || user.is_anonymous) return null;
-  const label = ["a", "b"].find((x) => user.email === c.email(x));
+  if (error || !user || user.is_anonymous || !user.email_confirmed_at)
+    return null;
+  const label = ["a", "b", "c"].find((x) => user.email === c.email(x));
   if (!label) return null;
   return { db, label, id: user.id };
 }
