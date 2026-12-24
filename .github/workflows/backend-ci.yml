@@ -5,8 +5,12 @@ on:
     paths:
       - '.github/workflows/backend-ci.yml'
       - 'web/supabase/**'
-      - 'web/tests/ci-supabase.sh'
-      - 'web/tests/supabase-auth-smoke.py'
+      - 'web/src/**'
+      - 'web/tests/**'
+      - 'web/*.ts'
+      - 'web/*.mjs'
+      - 'web/tsconfig.json'
+
       - 'web/package-lock.json'
       - 'web/package.json'
   workflow_dispatch:
@@ -28,7 +32,42 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Use pinned Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
       - name: Check locked npm dependencies for known vulnerabilities
         run: npm audit --audit-level=moderate --ignore-scripts --no-fund
-      - name: Test real local Auth and row-level security
+      - name: Verify the default preview and domain boundaries
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-fund --registry=https://registry.npmjs.org/
+          google-chrome --version
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run test:db
+          npm run build
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3314 > "$RUNNER_TEMP/preview.log" 2>&1 &
+          preview=$!
+          trap 'kill "$preview" || true' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3314/ >/dev/null
+          npm run test:session
+          npm run test:browser
+      - name: Test real local Auth, RLS and the student interface
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
         run: bash tests/ci-supabase.sh
+      - name: Save only three checked fictional UI views
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: synthetic-ui
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            web/test-results/synthetic/entry.png
+            web/test-results/synthetic/planner.png
+            web/test-results/synthetic/mobile.png

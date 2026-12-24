@@ -56,6 +56,13 @@ for names in [('API_URL','SUPABASE_URL'),('DB_URL','POSTGRES_URL')]:
   raise SystemExit('Expected a loopback-only test URL; refusing to continue.')
 print('Loopback-only test URLs verified.')
 PY
-echo 'Seeding fictional catalog entry.'
-"$cli" db query "insert into public.eger_catalog (college,cycle,display_name,source,checked_on) values ('qa-fictional','Fall 2027','Synthetic QA College','https://qa.invalid/catalog',current_date) on conflict do nothing" > "$workdir/seed.log" 2>&1
+image=$(docker inspect --format '{{.Config.Image}}' supabase_auth_eger-ci-test)
+if [[ "$image" =~ gotrue:v2\.([0-9]+)\.([0-9]+) ]] && (( BASH_REMATCH[1] >= 200 )); then
+  echo "Checked Auth v2.${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+else
+  echo 'Cannot verify patched Auth runtime. Stop before fixture sign-in.'
+  exit 1
+fi
+echo 'Seeding fictional catalog entries.'
+"$cli" db query "insert into public.eger_catalog (college,cycle,display_name,source,checked_on) values ('qa-fictional','Fall 2027','Synthetic QA College','https://qa.invalid/catalog',current_date), ('northfield','Fall 2027','Northfield University','https://northfield.invalid/catalog',current_date), ('harbor','Fall 2027','Harbor College','https://harbor.invalid/catalog',current_date), ('meadow','Fall 2027','Meadow Institute','https://meadow.invalid/catalog',current_date), ('cedar','Fall 2027','Cedar Arts College','https://cedar.invalid/catalog',current_date) on conflict do nothing" > "$workdir/seed.log" 2>&1
 python tests/supabase-auth-smoke.py "$workdir/connection.env"

@@ -20,7 +20,7 @@
     "site_url": "http://127.0.0.1:3000",
     "enable_signup": true,
     "enable_anonymous_sign_ins": false,
-    "minimum_password_length": 12,
+    "jwt_expiry": 120, "minimum_password_length": 12,
     "email": { "enabled": true, "enable_confirmations": false }
   },
   "local_smtp": { "enabled": true, "port": 54324 },

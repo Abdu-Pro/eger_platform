@@ -71,3 +71,23 @@ s,d=call('DELETE',apps+'?owner_id=eq.'+ua,ta2,headers=pref);check('A can remove 
 s,d=call('GET',tasks+'?select=*',ta2);check('application deletion cascades only own checklist',s==200 and d==[],s)
 s,d=call('GET',apps+'?select=*',tb);check('B plan survives A deletion',s==200 and len(d)==1 and d[0]['owner_id']==ub,s)
 print(f'PASS: {count} actual local Auth/PostgREST checks. No credentials printed.',flush=True)
+
+# Run the built Next app with only the generated fixture credentials and public key.
+import os, subprocess, time
+assert api == 'http://127.0.0.1:54321'
+env=dict(os.environ,EGER_MODE='isolated-ci',EGER_TEST_URL=api,EGER_TEST_PASSWORD=password,
+         EGER_TEST_RUN=run,EGER_TEST_PUBLIC_KEY=key)
+server=subprocess.Popen(['node','node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p','3314'],
+                        env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+try:
+ for _ in range(40):
+  if server.poll() is not None: raise SystemExit('Test app stopped during startup')
+  try:
+   with client.open('http://127.0.0.1:3314/sign-in',timeout=3) as r:
+    if r.status==200: break
+  except Exception: time.sleep(.5)
+ else: raise SystemExit('Test app unavailable')
+ if subprocess.run(['node','tests/student.mjs']).returncode: raise SystemExit('Student checks failed')
+finally:
+ server.terminate()
+ server.wait(timeout=10)
