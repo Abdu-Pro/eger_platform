@@ -1,0 +1,34 @@
+name: EGER isolated backend tests
+on:
+  push:
+    branches: [develop/eger-2-foundation]
+    paths:
+      - '.github/workflows/backend-ci.yml'
+      - 'web/supabase/**'
+      - 'web/tests/ci-supabase.sh'
+      - 'web/tests/supabase-auth-smoke.py'
+      - 'web/package-lock.json'
+      - 'web/package.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: eger-backend-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic-auth-and-rls:
+    if: github.ref == 'refs/heads/develop/eger-2-foundation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Check out the reviewed development branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check locked npm dependencies for known vulnerabilities
+        run: npm audit --audit-level=moderate --ignore-scripts --no-fund
+      - name: Test real local Auth and row-level security
+        run: bash tests/ci-supabase.sh
