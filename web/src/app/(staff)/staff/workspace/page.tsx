@@ -37,6 +37,14 @@ export default async function Page({
       >
         {who && <Exit />}
       </Head>
+      {state === "out" && (
+        <p role="status" className="notice">Signed out.</p>
+      )}
+      {state === "unconfirmed" && (
+        <p role="alert" className="notice">
+          Signed out here. Provider sign-out could not be confirmed.
+        </p>
+      )}
       {state === "failed" && (
         <p role="alert" className="notice">
           Request denied. Check your access and try again.
@@ -115,7 +123,7 @@ export default async function Page({
                   <textarea name="evidence" required maxLength={500} />
                 </label>
                 <label>
-                  Checked on <input name="date" type="date" required />
+                  Checked on (UTC) <input name="date" type="date" required />
                 </label>
                 <input type="hidden" name="cycle" value="Fall 2027" />
                 <button className="button primary" name="action" value="submit">
@@ -135,6 +143,7 @@ export default async function Page({
                   {d.source} · {d.checked_on}
                 </p>
                 <p>{d.evidence}</p>
+                {d.state === "return" && d.return_reason && <p>Correction requested: {d.return_reason}</p>}
                 {((who.role === "reviewer" && d.state === "pending") ||
                   (who.role === "publisher" && d.state === "approve")) && (
                   <form method="post" action={api} className="stack">

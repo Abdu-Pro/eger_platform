@@ -85,6 +85,7 @@ export type Draft = {
   evidence: string;
   checked_on: string;
   state: string;
+  return_reason: string | null;
 };
 type Identity = NonNullable<Awaited<ReturnType<typeof staffIdentity>>>;
 export async function queue(who: Identity): Promise<Draft[]> {

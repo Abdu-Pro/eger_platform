@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { config, login, origin } from "@/server/student";
 import {
   staffCookie,
@@ -57,16 +58,17 @@ export async function POST(req: Request) {
       return s ? setSession(go("mfa"), s) : go("failed");
     }
     if (action === "logout" && body.size === 1) {
-      const who = await staffIdentity(c).catch(() => null);
-      if (who)
-        await fetch("http://127.0.0.1:54321/auth/v1/logout?scope=local", {
-          method: "POST",
-          cache: "no-store",
-          redirect: "error",
-          signal: AbortSignal.timeout(8000),
-          headers: { apikey: c.key, Authorization: "Bearer " + who.token },
-        }).catch(() => null);
-      const res = go("out");
+      const token = (await cookies()).get(staffCookie)?.value;
+      const confirmed = token && token.length <= 3800
+        ? await fetch("http://127.0.0.1:54321/auth/v1/logout?scope=local", {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            signal: AbortSignal.timeout(8000),
+            headers: { apikey: c.key, Authorization: "Bearer " + token },
+          }).then((r) => r.ok).catch(() => false)
+        : false;
+      const res = go(confirmed ? "out" : "unconfirmed");
       res.cookies.delete(staffCookie);
       return res;
     }

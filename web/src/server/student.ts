@@ -147,12 +147,20 @@ export async function mutate({ db, id }: Identity, form: URLSearchParams) {
   ) {
     const key = { ...row, track, task };
     const table = db.from("eger_tasks");
-    const query =
-      action === "complete"
-        ? table.insert({ ...key, done: true })
-        : table.delete().match(key);
-    const r = await query.select("task").single();
-    return !r.error;
+    if (action === "reopen") {
+      const r = await table.delete().match(key);
+      return !r.error;
+    }
+    // Existing incomplete rows and simultaneous clicks are valid states.
+    const completeExisting = () => table.update({ done: true }).match(key).select("task");
+    const existing = await completeExisting();
+    if (existing.error) return false;
+    if (existing.data.length === 1) return true;
+    const inserted = await table.insert({ ...key, done: true });
+    if (!inserted.error) return true;
+    if (inserted.error.code !== "23505") return false;
+    const retry = await completeExisting();
+    return !retry.error && retry.data.length === 1;
   }
   return false;
 }
