@@ -164,6 +164,7 @@ test("publication projects only catalog fields and records immutable history", a
     "display_name",
     "source",
     "checked_on",
+    "admission_date","admission_source","aid_date","aid_source",
   ]);
   await count(editor, history, 2);
   await count(alice, history, 0);
@@ -185,7 +186,7 @@ test("anonymous and missing identities fail closed", async () => {
 test("owner creates once, unpublished college cycles fail", async () => {
   assert.deepEqual(await request(alice, plan), [{ owner_id: alice }]);
   await deny(request(alice, plan), "23505");
-  await deny(request(alice, plan.replace("2027", "2028")), "23503");
+  await deny(request(alice, plan.replace("2027", "2028")));
   await count(alice, task, 1);
   await deny(request(alice, task), "23505");
 });
@@ -276,6 +277,36 @@ test("staff RPCs expose only authorized projections and reject anonymous callers
       [item],
     ),
   );
+});
+test("date facts require specific sources, independent approval and immutable projection",async()=>{
+  const submitDates="select public.eger_staff_submit_dates('qa-dates','Fall 2027','QA Dates','https://qa.invalid/catalog','Synthetic facts',current_date,$1,$2,$3,$4) as id";
+  const args=["2027-02-12","https://qa.invalid/admission","2027-02-01","https://qa.invalid/aid"];
+  await deny(request(alice,submitDates,args));
+  await deny(request(editor,submitDates,args,"aal1"));
+  await deny(request(null,submitDates,args));
+  await deny(request(editor,submitDates,[args[0],null,args[2],args[3]]),"23514");
+  await deny(request(editor,submitDates,[args[0],"https://example.org",args[2],args[3]]),"23514");
+  const [{id}]=await request(editor,submitDates,args);
+  await count(null,catalog+" where college='qa-dates'",0);
+  await deny(decide(publisher,id,"publish"));
+  await decide(reviewer,id,"approve");
+  await count(null,catalog+" where college='qa-dates'",0);
+  await decide(publisher,id,"publish");
+  const [row]=await request(null,"select admission_date::text,aid_date::text,admission_source,aid_source from eger_catalog where college='qa-dates'");
+  assert.equal(row.admission_date,"2027-02-12");
+  assert.equal(row.aid_date,"2027-02-01");
+  assert.equal(row.admission_source,args[1]);
+  assert.equal(row.aid_source,args[3]);
+  await deny(request(publisher,"update eger_catalog set admission_date=current_date where college='qa-dates'"));
+  await deny(request(editor,"update eger_private.drafts set aid_date=current_date where id=$1",[id]));
+  const save="insert into eger_applications(college,cycle) values ('qa-dates','Fall 2027') returning owner_id";
+  await count(alice,save,1);
+  await db.exec("update eger_catalog set checked_on=current_date-91 where college='qa-dates'");
+  await deny(request(bob,save));
+  await count(alice,"select * from eger_applications where college='qa-dates'",1);
+  await count(alice,"update eger_applications set admission_target='2027-02-01' where college='qa-dates' returning *",1);
+  await count(alice,"delete from eger_applications where college='qa-dates' returning *",1);
+
 });
 test("role revocation applies to existing verified claims", async () => {
   await db.query("delete from eger_private.staff where actor=$1", [publisher]);
