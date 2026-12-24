@@ -105,7 +105,7 @@ export function Workspace({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       <p className="bottom-note">
-        {path === "/student" || path === "/sign-in" ? (
+        {path === "/account" || path === "/student" || path === "/sign-in" ? (
           "Fictional accounts only in isolated tests. No submissions."
         ) : (
           <>

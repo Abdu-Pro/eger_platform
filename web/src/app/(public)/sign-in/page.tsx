@@ -65,6 +65,11 @@ export default async function Page({
           accounts.
         </p>
       </Panel>
+      {!who && (
+        <a className="button secondary" href="/account">
+          Account setup and recovery
+        </a>
+      )}
     </>
   );
 }

@@ -54,6 +54,11 @@ export default async function Page({
       >
         <Exit />
       </Head>
+      {who.label === "c" && (
+        <a className="button secondary" href="/account">
+          Account security
+        </a>
+      )}
       {state && (
         <p className="notice" role="status">
           {state === "saved"
