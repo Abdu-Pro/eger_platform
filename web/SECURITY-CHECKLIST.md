@@ -1,0 +1,19 @@
+# EGER development security gate
+
+Apply this checklist whenever code changes, especially when modifying identity, data access, external input, networking, or dependencies. A passing test or an AI-generated implementation is not security certification.
+
+## Before committing or pushing a significant improvement
+
+- Verify the changed code and its entry points; inspect the staged diff and check for secrets, private data, unsafe logs, unapproved assets, or unintended workflow/deployment changes.
+- Check the exact resolved runtime and development dependency versions. Run `npm audit --json --ignore-scripts --no-fund` in `web/`; consult current maintainer advisories for affected components. Record the check date, versions, relevant affected/fixed ranges, and decision; do not run `npm audit fix --force` blindly.
+- Use [OWASP ASVS](https://asvs.owasp.org/) as a secure-design and verification reference, choosing relevant checks for each change. Review server-side authorization, session handling, input boundaries, parameterized data access, output encoding, safe redirects and links, CSRF, privacy-safe errors, and resource limits.
+- For Supabase, use [RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security) and [anonymous sign-in guidance](https://supabase.com/docs/guides/auth/auth-anonymous). Deny private access by default, never trust browser role claims, keep privileged keys server-side, and verify the actual identity from the trusted provider. Disable anonymous sign-ins for the initial private planner and test denial; authenticated guest identities are not the same as registered users.
+- Add or rerun positive and negative regression checks on affected entry points. Test two independent synthetic accounts, direct API/database access, invalid data, absent/expired/revoked sessions, cross-owner records, staff duties, self-review, and error paths as applicable. Keep PGlite claim fixtures out of real Supabase.
+- Do not push known exploitable material issues without remediation, and never label an unavailable check a pass. If the test runtime is unavailable, document the gap and keep the affected feature disconnected. Block deployment or real-user onboarding until security, privacy, recovery, authorization and retention requirements are satisfied.
+- Keep local development endpoints loopback-only and credentials out of commits. Verify the separate branch and remote target; do not deploy or merge as part of routine development.
+
+## Baseline check: 2026-12-24 EAT (0.3.0)
+
+- npm audit returned 0 known vulnerabilities in the resolved dependency tree (423 dependency entries). This is a point-in-time advisory lookup, not an assertion that the project has no vulnerabilities.
+- The checked Next.js 16.5.3 version is outside the affected range (through 16.5.1) of the December 15 App Router authorization, XSS, credential disclosure and image/streaming advisories; see [Next.js advisories](https://github.com/vercel/next.js/security/advisories). React 19.3.1 is newer than the affected React Server Components versions described in the [React security updates](https://react.dev/blog/2025/12/11/denial-of-service-and-source-code-exposure-in-react-server-components). The lockfile includes PGlite 0.6.4 and TypeScript 6.0.3; review their [PGlite](https://github.com/electric-sql/pglite/security/advisories) and [TypeScript](https://github.com/microsoft/TypeScript/security/advisories) advisories when these change.
+- Scoped review checked the disconnected session endpoint, RLS and explicit grants in the two migrations, fixed search paths on definer functions, date validation, app-origin navigation and the ignored environment file convention. No code change was warranted from that scoped check. Existing database/role tests use simulated identities; genuine Supabase Auth, API isolation, abuse controls, cookie and CSRF defenses, backup erasure and real-user readiness are still unverified. See BACKEND.md.
