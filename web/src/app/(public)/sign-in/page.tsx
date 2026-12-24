@@ -32,6 +32,8 @@ export default async function Page({
               ? "Cookie cleared. Server logout could not be confirmed."
               : state === "expired"
                 ? "Sign in again to continue."
+                : state === "deleted"
+                  ? "Test account deleted. Its saved applications and tasks have been removed."
                 : "Sign-in unavailable. Please try again."}
         </p>
       )}
