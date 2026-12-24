@@ -2,6 +2,12 @@
 
 These versions track the internal preview. No GitHub release or tag accompanies this milestone.
 
+## 0.8.0 — connected catalog, first fact slice
+
+- Connected the isolated public directory, profiles, comparison, funding listing and student planner to the same published catalog. Disconnected Studio remains an explicitly fictional preview.
+- Staff may submit separate admission and aid date-only facts, each with a fictional source URL and shared review date/cycle. Independent review and publication precede visibility. Missing data stays unknown; records older than 90 days are stale, and new private saves of stale records are denied.
+- Published identity stays stable. Correction/withdrawal history, fact-level costs/eligibility/test requirements, exact deadline zones and real source ingestion are subsequent gates. No real students, real colleges, production release or deployment.
+
 ## 0.7.0
 
 - Isolated privacy desk: export all own saved cycles and checklist records, confirm before removing one application, and fresh-password plus explicit confirmation for deleting only the registered fictional C account.
