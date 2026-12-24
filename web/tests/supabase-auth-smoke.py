@@ -102,6 +102,34 @@ print(f'PASS: {count} actual local Auth/PostgREST checks. No credentials printed
 
 # Run the built Next app with only the generated fixture credentials and public key.
 import os, subprocess, time
+# Staff fixtures are enrolled by this disposable harness, not by the web app.
+from base64 import b32decode
+import struct, hmac, hashlib
+def totp(secret):
+ raw=b32decode(secret.upper()+'='*((8-len(secret)%8)%8))
+ digest=hmac.new(raw,struct.pack('>Q',int(time.time())//30),hashlib.sha1).digest()
+ offset=digest[-1]&15
+ return str((struct.unpack('>I',digest[offset:offset+4])[0]&0x7fffffff)%1000000).zfill(6)
+staff={}
+for role in ('editor','reviewer','publisher'):
+ email=f'eger-qa-{role}-{run}@example.invalid'
+ s,d=call('POST','/auth/v1/signup',body={'email':email,'password':password})
+ check('synthetic staff signup requires confirmation',s in (200,201) and not d.get('access_token'),s)
+ s,d=confirm_fixture(email)
+ check('synthetic staff confirmed',s in (200,201) and bool(d.get('user',{}).get('id')),s)
+ uid=d['user']['id']; token=d['access_token']
+ assert re.fullmatch(r'[a-f0-9-]{36}',uid)
+ # No privileged key enters Next or browser. The loopback operator provisions roles.
+ subprocess.run([sys.argv[2],'db','query',f"insert into eger_private.staff(actor,duty) values ('{uid}','{role}')"],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ s,d=call('POST','/auth/v1/factors',token,{'factor_type':'totp','friendly_name':'Synthetic authenticator'})
+ check('provider enrolls TOTP fixture',s in (200,201) and bool(d.get('totp',{}).get('secret')),s)
+ factor=d['id']; secret=d['totp']['secret']
+ s,d=call('POST',f'/auth/v1/factors/{factor}/challenge',token,{})
+ check('provider issues enrollment challenge',s in (200,201) and bool(d.get('id')),s)
+ s,d=call('POST',f'/auth/v1/factors/{factor}/verify',token,{'challenge_id':d['id'],'code':totp(secret)})
+ check('provider verifies enrolled TOTP',s in (200,201) and bool(d.get('access_token')),s)
+ staff[role]={'secret':secret,'id':uid,'enrolled_step':int(time.time())//30}
+
 assert api == 'http://127.0.0.1:54321'
 env=dict(os.environ,EGER_MODE='isolated-ci',EGER_TEST_URL=api,EGER_TEST_PASSWORD=password,
          EGER_TEST_RUN=run,EGER_TEST_PUBLIC_KEY=key)
@@ -121,6 +149,8 @@ try:
  finally:
   student.wait(timeout=200)
  if student.returncode or result.returncode: raise SystemExit('Browser checks failed')
+ result=subprocess.run(['node','tests/staff.mjs'],env=dict(os.environ,EGER_STAFF_FIXTURES=json.dumps(staff),EGER_TEST_PUBLIC_KEY=key,EGER_TEST_CLI=sys.argv[2]))
+ if result.returncode: raise SystemExit('Staff checks failed')
 finally:
  server.terminate()
  server.wait(timeout=10)

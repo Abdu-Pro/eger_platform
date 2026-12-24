@@ -61,7 +61,7 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: '1'
         run: bash tests/ci-supabase.sh
-      - name: Save only four checked fictional UI views
+      - name: Save only checked fictional UI views
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: synthetic-ui
@@ -72,3 +72,4 @@ jobs:
             web/test-results/synthetic/planner.png
             web/test-results/synthetic/mobile.png
             web/test-results/synthetic/lifecycle.png
+            web/test-results/synthetic/staff.png
