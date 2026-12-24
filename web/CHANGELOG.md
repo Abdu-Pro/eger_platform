@@ -2,6 +2,11 @@
 
 These versions track the internal preview. No GitHub release or tag accompanies this milestone.
 
+## 0.7.0
+
+- Isolated privacy desk: export all own saved cycles and checklist records, confirm before removing one application, and fresh-password plus explicit confirmation for deleting only the registered fictional C account.
+- SQL deletion checks exact synthetic identity, live session and recent provider password authentication; owner rows cascade; an unexpired JWT cannot recreate deleted plans. Production provider deletion, backup and retention remain separate gates.
+
 ## 0.6.1
 
 - Corrected test evidence: freshly authenticated expiry replay, permission-specific real RPC denials, and a new approved unpublished draft for role-revocation verification.
