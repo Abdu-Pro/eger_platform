@@ -1,0 +1,174 @@
+import { redirect } from "next/navigation";
+import { Head, Panel } from "@/components/ui";
+import { config, session, plans } from "@/server/student";
+import { colleges, cycle } from "@/domain/catalog";
+import { summary, tasksFor, targetNote } from "@/domain/planner";
+import "@/features/student/planner.css";
+export const dynamic = "force-dynamic";
+function Exit() {
+  return (
+    <form method="post" action="/api/session">
+      <button className="button secondary" name="action" value="logout">
+        Sign out
+      </button>
+    </form>
+  );
+}
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ state?: string }>;
+}) {
+  const c = await config();
+  if (!c)
+    return (
+      <Head
+        label="Student access"
+        title="Test desk unavailable"
+        copy="No private connection is configured."
+      />
+    );
+  const who = await session(c).catch(() => undefined);
+  if (who === null) redirect("/sign-in?state=expired");
+  const saved = who && (await plans(who).catch(() => undefined));
+  if (!who || !saved)
+    return (
+      <Panel title="Could not load saved plans">
+        <p role="alert">
+          Check the test service and reload. No preview data is shown.
+        </p>
+        <Exit />
+      </Panel>
+    );
+  const { state } = await searchParams;
+  const available = colleges.filter((i) => !saved.some((p) => p.id === i.id));
+  return (
+    <div className="planner">
+      <Head
+        label={"Student " + who.label.toUpperCase() + " · Test account"}
+        title="Saved applications"
+        copy={
+          cycle +
+          " · Fictional choices saved for this test run. No submissions."
+        }
+      >
+        <Exit />
+      </Head>
+      {state && (
+        <p className="notice" role="status">
+          {state === "saved"
+            ? "Changes saved."
+            : "Save failed. Check the plan below and try again."}
+        </p>
+      )}
+      {!saved.length && (
+        <p className="notice">
+          No applications yet. Save a college to start your checklist.
+        </p>
+      )}
+      {saved.map((plan) => {
+        const item = colleges.find((i) => i.id === plan.id)!;
+        const progress = summary(item, plan);
+        return (
+          <section key={item.id}>
+            <div className="plan-summary">
+              <h2>{item.name}</h2>
+              <strong>
+                {progress.count} of {progress.total} tasks · {progress.status}
+              </strong>
+            </div>
+            <progress
+              aria-label={item.name + " progress"}
+              max={progress.total}
+              value={progress.count}
+            />
+            <div className="plan-grid">
+              {(["admission", "funding"] as const).map((track) => {
+                const title = track === "admission" ? "Admission" : "Funding";
+                const due = item.facts[track === "admission" ? 2 : 3];
+                const fields = (
+                  <>
+                    <input type="hidden" name="college" value={item.id} />
+                    <input type="hidden" name="track" value={track} />
+                  </>
+                );
+                return (
+                  <Panel key={track} title={title + " checklist"}>
+                    <p>
+                      Sample deadline ·{" "}
+                      {due.state === "unknown" ? "Unknown" : due.text}
+                    </p>
+                    <form className="stack" action="/api/session" method="post">
+                      {fields}
+                      <label className="field">
+                        {title} target
+                        <input
+                          type="date"
+                          name="date"
+                          defaultValue={plan.targets[track]}
+                        />
+                      </label>
+                      <p>{targetNote(plan.targets[track], due)}</p>
+                      <button
+                        className="button secondary"
+                        name="action"
+                        value="date"
+                      >
+                        Save {track} date
+                      </button>
+                    </form>
+                    {tasksFor(item, track).map((t) => {
+                      const done = plan.completed.includes(t.key);
+                      return (
+                        <form
+                          className="short-row"
+                          key={t.key}
+                          method="post"
+                          action="/api/session"
+                        >
+                          {fields}
+                          <input type="hidden" name="task" value={t.key} />
+                          <span>{t.label}</span>
+                          <button
+                            className={
+                              "button " + (done ? "secondary" : "primary")
+                            }
+                            name="action"
+                            value={done ? "reopen" : "complete"}
+                            aria-label={
+                              (done ? "Reopen " : "Complete ") + t.label
+                            }
+                          >
+                            {done ? "Reopen" : "Complete"}
+                          </button>
+                        </form>
+                      );
+                    })}
+                  </Panel>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+      {!!available.length && (
+        <Panel title="Add a college">
+          {available.map((i) => (
+            <form
+              key={i.id}
+              className="short-row"
+              method="post"
+              action="/api/session"
+            >
+              <input type="hidden" name="action" value="save" />
+              <strong>{i.name}</strong>
+              <button className="button primary" name="college" value={i.id}>
+                Save {i.name}
+              </button>
+            </form>
+          ))}
+        </Panel>
+      )}
+    </div>
+  );
+}

@@ -105,8 +105,14 @@ export function Workspace({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       <p className="bottom-note">
-        Fictional Fall 2027 records only. No accounts, submissions or storage.
-        Refresh clears this preview.
+        {path === "/student" || path === "/sign-in" ? (
+          "Fictional accounts only in isolated tests. No submissions."
+        ) : (
+          <>
+            Fictional Fall 2027 records only. No accounts, submissions or
+            storage. Refresh clears this preview.
+          </>
+        )}
       </p>
     </>
   );
