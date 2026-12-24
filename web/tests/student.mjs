@@ -77,6 +77,11 @@ try {
   await click(a, "Sign in as Student A");
   check("A empty plan", await text(a, "No applications yet"));
   const ck = (await a.context().cookies()).find((c) => c.name === "eger-test");
+  const denyDelete = await a.request.post("http://127.0.0.1:54321/rest/v1/rpc/eger_delete_synthetic_student", {
+    headers: { apikey: process.env.EGER_TEST_PUBLIC_KEY, Authorization: "Bearer " + ck.value },
+    data: { confirmation: "DELETE TEST ACCOUNT" },
+  });
+  check("shared fixture cannot delete identity through direct RPC", denyDelete.status() === 403 && (await denyDelete.json()).code === "42501");
   check(
     "HttpOnly strict short cookie",
     ck?.httpOnly &&
@@ -188,6 +193,17 @@ try {
   check("B reopens task", await text(b, "0 of 6 tasks"));
   await a.reload();
   check("B writes isolated", await text(a, "1 of 6 tasks"));
+  const privacy = base + "/api/privacy";
+  const privacyPost = (page, form, origin = base) => page.request.post(privacy,{headers:{origin},form,maxRedirects:0});
+  const exportA = await privacyPost(a,{action:"export"});
+  const exportB = await privacyPost(b,{action:"export"});
+  check("export uses private attachment and no-store", exportA.ok() && exportA.headers()["content-disposition"].includes("attachment") && exportA.headers()["cache-control"].includes("no-store"));
+  const xa=(await exportA.json()).applications, xb=(await exportB.json()).applications;
+  check("A export contains only own personal target", xa.find((r)=>r.college==="northfield").admission_target==="2027-01-10" && xb.find((r)=>r.college==="northfield").admission_target===null);
+  check("export rejects forged owner", (await privacyPost(b,{action:"export",owner_id:"someone-else"})).status()===400);
+  check("export rejects external origin", (await privacyPost(a,{action:"export"},"https://other.invalid")).status()===403);
+  check("remove without confirmation denied", (await privacyPost(b,{action:"remove",college:"northfield",cycle:"Fall 2027"})).status()===400);
+  check("shared fixture deletion route denied", (await privacyPost(a,{action:"delete",confirm:"DELETE TEST ACCOUNT",password:"fixture-only"})).status()===403);
   check(
     "logout CSRF",
     (await post(a, { action: "logout" }, "https://other.invalid")).status() ===

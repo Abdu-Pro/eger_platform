@@ -40,6 +40,15 @@ test("disabled account cannot register or send recovery mail", async () => {
   assert.equal(r.headers.has("set-cookie"), false);
 });
 
+test("default preview cannot export, remove or delete private records", async () => {
+  for (const action of ["export","remove","delete"]) {
+    const r = await fetch("http://127.0.0.1:3314/api/privacy", { method:"POST", body:new URLSearchParams({action}) });
+    assert.equal(r.status,503);
+    assert.match(r.headers.get("cache-control"),/no-store/);
+    assert.equal(r.headers.has("set-cookie"),false);
+  }
+});
+
 test("default preview cannot create a staff session", async () => {
   const r = await fetch("http://127.0.0.1:3314/api/staff", {
     method: "POST",

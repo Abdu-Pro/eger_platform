@@ -149,6 +149,11 @@ try:
  finally:
   student.wait(timeout=200)
  if student.returncode or result.returncode: raise SystemExit('Browser checks failed')
+ s,d=call('POST','/auth/v1/token?grant_type=password',body={'email':eb,'password':password})
+ check('B account survives C deletion',s==200 and d.get('user',{}).get('id')==ub,s)
+ s,d=call('GET',apps+'?select=college,cycle,owner_id',d['access_token'])
+ check('B plans survive C deletion',s==200 and any(row['owner_id']==ub and row['college']=='northfield' for row in d),s)
+ print('PASS: 2 cross-account privacy survival checks',flush=True)
  result=subprocess.run(['node','tests/staff.mjs'],env=dict(os.environ,EGER_STAFF_FIXTURES=json.dumps(staff),EGER_TEST_PUBLIC_KEY=key,EGER_TEST_CLI=sys.argv[2]))
  if result.returncode: raise SystemExit('Staff checks failed')
 finally:

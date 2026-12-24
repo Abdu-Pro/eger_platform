@@ -73,6 +73,8 @@ for attempt in $(seq 1 30); do
   if [[ "$attempt" == 30 ]]; then echo 'Auth did not recover after local restart.'; exit 1; fi
   sleep 1
 done
+echo 'Enabling deletion only in the disposable test stack.'
+"$cli" db query "insert into eger_private.synthetic_privacy_enabled values (true)" > "$workdir/privacy-enable.log" 2>&1
 echo 'Seeding fictional catalog entries.'
-"$cli" db query "insert into public.eger_catalog (college,cycle,display_name,source,checked_on) values ('qa-fictional','Fall 2027','Synthetic QA College','https://qa.invalid/catalog',current_date), ('northfield','Fall 2027','Northfield University','https://northfield.invalid/catalog',current_date), ('harbor','Fall 2027','Harbor College','https://harbor.invalid/catalog',current_date), ('meadow','Fall 2027','Meadow Institute','https://meadow.invalid/catalog',current_date), ('cedar','Fall 2027','Cedar Arts College','https://cedar.invalid/catalog',current_date) on conflict do nothing" > "$workdir/seed.log" 2>&1
+"$cli" db query "insert into public.eger_catalog (college,cycle,display_name,source,checked_on) values ('qa-fictional','Fall 2027','Synthetic QA College','https://qa.invalid/catalog',current_date), ('northfield','Fall 2027','Northfield University','https://northfield.invalid/catalog',current_date), ('harbor','Fall 2027','Harbor College','https://harbor.invalid/catalog',current_date), ('harbor','Fall 2026','Harbor College','https://harbor.invalid/catalog',current_date), ('meadow','Fall 2027','Meadow Institute','https://meadow.invalid/catalog',current_date), ('cedar','Fall 2027','Cedar Arts College','https://cedar.invalid/catalog',current_date) on conflict do nothing" > "$workdir/seed.log" 2>&1
 python tests/supabase-auth-smoke.py "$workdir/connection.env" "$cli"
