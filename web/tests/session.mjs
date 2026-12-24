@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 const url = "http://127.0.0.1:3314/api/session";
-for (const method of ["GET", "DELETE"]) {
+for (const method of ["GET", "POST", "DELETE"]) {
   for (const fake of [false, true]) {
     test(
       method + (fake ? " ignores preview credentials" : " without a session"),

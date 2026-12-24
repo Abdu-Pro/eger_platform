@@ -79,3 +79,8 @@ export async function POST(req: Request) {
     return deny(503);
   }
 }
+
+// Logout is a same-origin form POST. Preserve the unavailable preview contract.
+export async function DELETE() {
+  return deny((await config()) ? 405 : 503);
+}
