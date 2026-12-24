@@ -39,3 +39,13 @@ test("disabled account cannot register or send recovery mail", async () => {
   assert.match(r.headers.get("cache-control"), /no-store/);
   assert.equal(r.headers.has("set-cookie"), false);
 });
+
+test("default preview cannot create a staff session", async () => {
+  const r = await fetch("http://127.0.0.1:3314/api/staff", {
+    method: "POST",
+    body: new URLSearchParams({ action: "login", fixture: "publisher" }),
+  });
+  assert.equal(r.status, 503);
+  assert.match(r.headers.get("cache-control"), /no-store/);
+  assert.equal(r.headers.has("set-cookie"), false);
+});

@@ -1,0 +1,153 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { client, config } from "@/server/student";
+
+export const staffCookie = "eger-staff-test";
+export const staffPath = "/staff/workspace";
+export const roles = ["editor", "reviewer", "publisher"] as const;
+type Role = (typeof roles)[number];
+type Settings = NonNullable<Awaited<ReturnType<typeof config>>>;
+
+export function isRole(value: unknown): value is Role {
+  return roles.some((role) => role === value);
+}
+
+export async function staffIdentity(c: Settings) {
+  const token = (await cookies()).get(staffCookie)?.value;
+  if (!token || token.length > 3800) return null;
+  const db = client(c, token);
+  const {
+    data: { user },
+    error,
+  } = await db.auth.getUser(token);
+  if (error || !user || !user.email_confirmed_at || user.is_anonymous)
+    return null;
+  if (!roles.some((r) => user.email === c.email(r))) return null;
+  const factor = user.factors?.find(
+    (f) => f.status === "verified" && f.factor_type === "totp",
+  );
+  if (!factor) return null;
+  const { data, error: roleError } = await db.rpc("eger_staff_duty");
+  if (roleError) throw Error("Staff permissions unavailable");
+  return { db, token, factor: factor.id, role: isRole(data) ? data : null };
+}
+
+export async function verifyStaff(
+  c: Settings,
+  token: string,
+  factor: string,
+  code: string,
+) {
+  // Only Auth's verified response may upgrade an assurance level.
+  const auth = async (path: string, body: object) => {
+    const r = await fetch(
+      "http://127.0.0.1:54321/auth/v1/factors/" + factor + path,
+      {
+        method: "POST",
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(8000),
+        headers: {
+          apikey: c.key,
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      },
+    );
+    return r.ok ? await r.json() : null;
+  };
+  const challenge = await auth("/challenge", {});
+  if (!challenge || typeof challenge.id !== "string") return null;
+  const verified = await auth("/verify", { challenge_id: challenge.id, code });
+  if (
+    !verified ||
+    typeof verified.access_token !== "string" ||
+    typeof verified.expires_in !== "number"
+  )
+    return null;
+  const db = client(c, verified.access_token);
+  const { data, error } = await db.rpc("eger_staff_duty");
+  return !error && isRole(data)
+    ? {
+        access_token: verified.access_token,
+        expires_in: verified.expires_in,
+      }
+    : null;
+}
+
+export type Draft = {
+  id: string;
+  college: string;
+  cycle: string;
+  display_name: string;
+  source: string;
+  evidence: string;
+  checked_on: string;
+  state: string;
+};
+type Identity = NonNullable<Awaited<ReturnType<typeof staffIdentity>>>;
+export async function queue(who: Identity): Promise<Draft[]> {
+  if (!who.role) return [];
+  const { data, error } = await who.db.rpc("eger_staff_queue");
+  if (error || !Array.isArray(data)) throw Error("Queue unavailable");
+  return data;
+}
+export async function staffMutation(who: Identity, body: URLSearchParams) {
+  const action = body.get("action");
+  if (who.role === "editor" && action === "submit" && body.size === 7) {
+    const college = body.get("college"),
+      name = body.get("name"),
+      evidence = body.get("evidence"),
+      source = body.get("source"),
+      cycle = body.get("cycle"),
+      date = body.get("date");
+    if (
+      !college ||
+      !/^qa-[a-z0-9-]{2,50}$/.test(college) ||
+      !name ||
+      name.length > 100 ||
+      !evidence ||
+      evidence.length > 500 ||
+      !source ||
+      source.length > 200 ||
+      !/^https:\/\/[a-z0-9-]+\.invalid\/[a-z0-9/-]+$/.test(source) ||
+      cycle !== "Fall 2027" ||
+      !date ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(date)
+    )
+      return false;
+    const { error } = await who.db.rpc("eger_staff_submit", {
+      college_id: college,
+      intake: cycle,
+      name,
+      source_url: source,
+      evidence_note: evidence,
+      verified_date: date,
+    });
+    return !error;
+  }
+  const item = body.get("item"),
+    note = body.get("note");
+  if (
+    !item ||
+    !/^[a-f0-9-]{36}$/.test(item) ||
+    !action ||
+    !(
+      (who.role === "reviewer" && ["approve", "return"].includes(action)) ||
+      (who.role === "publisher" && action === "publish")
+    ) ||
+    body.size !== 5 ||
+    note === null ||
+    note.length > 500
+  )
+    return false;
+  const { error } = await who.db.rpc("eger_staff_decide", {
+    item,
+    action,
+    source_ok: body.get("source_ok") === "yes",
+    cycle_ok: body.get("cycle_ok") === "yes",
+    note: note || null,
+  });
+  return !error;
+}

@@ -1,4 +1,16 @@
+import Link from "next/link";
 import { Queue } from "@/features/staff/queue";
-export default function Page() {
-  return <Queue />;
+import { config } from "@/server/student";
+export default async function Page() {
+  const enabled = await config();
+  return (
+    <>
+      <Queue />
+      {enabled && (
+        <Link href="/staff/workspace" className="button primary">
+          Open isolated staff desk
+        </Link>
+      )}
+    </>
+  );
 }

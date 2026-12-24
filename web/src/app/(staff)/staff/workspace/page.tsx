@@ -1,0 +1,194 @@
+import { Head, Panel } from "@/components/ui";
+import { config } from "@/server/student";
+import { queue, roles, staffIdentity } from "@/server/staff";
+export const dynamic = "force-dynamic";
+const api = "/api/staff";
+function Exit() {
+  return (
+    <form method="post" action={api}>
+      <button className="button secondary" name="action" value="logout">
+        Sign out
+      </button>
+    </form>
+  );
+}
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ state?: string }>;
+}) {
+  const c = await config();
+  if (!c)
+    return (
+      <Head
+        label="Staff access"
+        title="Staff desk unavailable"
+        copy="No editorial connection is configured."
+      />
+    );
+  const who = await staffIdentity(c).catch(() => null);
+  const { state } = await searchParams;
+  return (
+    <>
+      <Head
+        label="Isolated editorial workspace"
+        title={who?.role ? "Editorial queue" : "Staff access"}
+        copy="Fictional records only. Independent approval and two-factor verification."
+      >
+        {who && <Exit />}
+      </Head>
+      {state === "failed" && (
+        <p role="alert" className="notice">
+          Request denied. Check your access and try again.
+        </p>
+      )}
+      {state === "saved" && (
+        <p role="status" className="notice">
+          Editorial action saved.
+        </p>
+      )}
+      {!who ? (
+        <Panel title="Choose a synthetic staff account">
+          <form method="post" action={api}>
+            <input type="hidden" name="action" value="login" />
+            {roles.map((r) => (
+              <button
+                key={r}
+                className="button secondary"
+                name="fixture"
+                value={r}
+              >
+                Test {r}
+              </button>
+            ))}
+          </form>
+        </Panel>
+      ) : !who.role ? (
+        <Panel title="Second-factor verification required">
+          <p>
+            Access is restricted until a current authenticator code and assigned
+            staff role are verified.
+          </p>
+          <form method="post" action={api} className="stack">
+            <label>
+              Authenticator code{" "}
+              <input
+                name="code"
+                required
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+              />
+            </label>
+            <button className="button primary" name="action" value="verify">
+              Verify access
+            </button>
+          </form>
+        </Panel>
+      ) : (
+        <>
+          <p className="notice">
+            Verified {who.role} access · MFA required on every action
+          </p>
+          {who.role === "editor" && (
+            <Panel title="Submit fictional college evidence">
+              <form method="post" action={api} className="stack">
+                <label>
+                  College identifier{" "}
+                  <input
+                    name="college"
+                    required
+                    pattern="qa-[a-z0-9-]{2,50}"
+                    maxLength={53}
+                  />
+                </label>
+                <label>
+                  Display name <input name="name" required maxLength={100} />
+                </label>
+                <label>
+                  Evidence source{" "}
+                  <input name="source" required type="url" maxLength={200} />
+                </label>
+                <label>
+                  Evidence note{" "}
+                  <textarea name="evidence" required maxLength={500} />
+                </label>
+                <label>
+                  Checked on <input name="date" type="date" required />
+                </label>
+                <input type="hidden" name="cycle" value="Fall 2027" />
+                <button className="button primary" name="action" value="submit">
+                  Submit for review
+                </button>
+              </form>
+            </Panel>
+          )}
+          <Panel title="Independent review">
+            {(await queue(who)).map((d) => (
+              <article key={d.id} className="panel stack">
+                <h3>{d.display_name}</h3>
+                <p>
+                  {d.cycle} · {d.state}
+                </p>
+                <p>
+                  {d.source} · {d.checked_on}
+                </p>
+                <p>{d.evidence}</p>
+                {((who.role === "reviewer" && d.state === "pending") ||
+                  (who.role === "publisher" && d.state === "approve")) && (
+                  <form method="post" action={api} className="stack">
+                    <input type="hidden" name="item" value={d.id} />
+                    <label>
+                      Source checked{" "}
+                      <select name="source_ok">
+                        <option value="no">Not yet</option>
+                        <option value="yes">Yes</option>
+                      </select>
+                    </label>
+                    <label>
+                      Cycle checked{" "}
+                      <select name="cycle_ok">
+                        <option value="no">Not yet</option>
+                        <option value="yes">Yes</option>
+                      </select>
+                    </label>
+                    <label>
+                      Review note <textarea name="note" maxLength={500} />
+                    </label>
+                    {who.role === "reviewer" ? (
+                      <>
+                        <button
+                          className="button primary"
+                          name="action"
+                          value="approve"
+                        >
+                          Approve evidence
+                        </button>
+                        <button
+                          className="button secondary"
+                          name="action"
+                          value="return"
+                        >
+                          Return for correction
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        className="button primary"
+                        name="action"
+                        value="publish"
+                      >
+                        Publish reviewed record
+                      </button>
+                    )}
+                  </form>
+                )}
+              </article>
+            ))}
+          </Panel>
+        </>
+      )}
+    </>
+  );
+}
