@@ -50,7 +50,13 @@ def confirm_fixture(address):
     with client.open('http://127.0.0.1:54324/api/v1/message/'+parse.quote(msg['ID'],safe=''),timeout=3) as resp:
      html=json.load(resp)['HTML']
     match=re.search(r'http://127[.]0[.]0[.]1:3314/account#confirm=([a-f0-9]{40,128})',html)
-    if not match: raise SystemExit('Unexpected local confirmation template')
+    if not match:
+     # Classify the template without emitting URLs, message bodies, or proof values.
+     custom='Fictional student verification' in html
+     href=re.search(r'href="([^"]+)"',html)
+     link=parse.urlparse(href[1]) if href else None
+     print('Mail diagnostic: custom marker='+str(custom)+', expected subject='+str(msg.get('Subject')=='Synthetic confirmation')+', local account route='+str(bool(link and link.hostname=='127.0.0.1' and link.port==3314 and link.path=='/account'))+', default verify route='+str(bool(link and link.path.endswith('/verify')))+', fragment length='+str(len(link.fragment) if link else 0),flush=True)
+     raise SystemExit('Unexpected local confirmation template')
     return call('POST','/auth/v1/verify',body={'type':'signup','token_hash':match[1]})
    time.sleep(.25)
  except Exception:

@@ -63,6 +63,15 @@ else
   echo 'Cannot verify patched Auth runtime. Stop before fixture sign-in.'
   exit 1
 fi
+# The CLI serves custom templates from the local Docker gateway. Restart only
+# the disposable Auth service once its gateway is fully started so startup
+# template loading cannot race gateway readiness.
+docker restart supabase_auth_eger-ci-test >/dev/null
+for attempt in $(seq 1 30); do
+  if [[ "$(docker inspect --format '{{.State.Health.Status}}' supabase_auth_eger-ci-test)" == healthy ]]; then break; fi
+  if [[ "$attempt" == 30 ]]; then echo 'Auth did not recover after local restart.'; exit 1; fi
+  sleep 1
+done
 echo 'Seeding fictional catalog entries.'
 "$cli" db query "insert into public.eger_catalog (college,cycle,display_name,source,checked_on) values ('qa-fictional','Fall 2027','Synthetic QA College','https://qa.invalid/catalog',current_date), ('northfield','Fall 2027','Northfield University','https://northfield.invalid/catalog',current_date), ('harbor','Fall 2027','Harbor College','https://harbor.invalid/catalog',current_date), ('meadow','Fall 2027','Meadow Institute','https://meadow.invalid/catalog',current_date), ('cedar','Fall 2027','Cedar Arts College','https://cedar.invalid/catalog',current_date) on conflict do nothing" > "$workdir/seed.log" 2>&1
 python tests/supabase-auth-smoke.py "$workdir/connection.env"
