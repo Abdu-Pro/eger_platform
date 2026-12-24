@@ -2,6 +2,12 @@
 
 These versions track the internal preview. No GitHub release or tag accompanies this milestone.
 
+## 0.6.1
+
+- Corrected test evidence: freshly authenticated expiry replay, permission-specific real RPC denials, and a new approved unpublished draft for role-revocation verification.
+- Fixed fixture staff navigation and logout messaging, task completion idempotence, return-reason visibility, and fictional/UTC labels. Pinned the Supabase CLI archive digest; restricted test browser environment and sanitized startup diagnostics.
+- Kept real content integration, production identity, rollback, and student privacy controls as separate gates.
+
 ## 0.4.0
 
 - Connected the isolated student desk to local Supabase Auth and owner-scoped planning. Default preview behavior remains independent.

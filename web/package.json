@@ -1,7 +1,7 @@
 {
   "name": "eger-web",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.6.1",
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
