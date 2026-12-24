@@ -20,11 +20,11 @@ await db.exec(`insert into eger_private.staff values
  ('${editor}','editor'), ('${reviewer}','reviewer'), ('${publisher}','publisher'), ('${other}','editor')`);
 
 // Only the harness can choose claims. Every assertion runs after SET LOCAL ROLE.
-function request(person, sql, params = [], aal = "aal2") {
+function request(person, sql, params = [], aal = "aal2", more = {}) {
   return db.transaction(async (tx) => {
     const role = person === null ? "anon" : "authenticated";
     await tx.query("select set_config('request.jwt.claims',$1,true)", [
-      JSON.stringify({ sub: person, aal }),
+      JSON.stringify({ ...more, sub: person, aal }),
     ]);
     await tx.exec("set local role " + role);
     const {
@@ -294,4 +294,45 @@ test("role revocation applies to existing verified claims", async () => {
       [item],
     ),
   );
+});
+
+test("private export includes all own cycles but no other identity", async () => {
+  await db.query("insert into public.eger_catalog values ('northfield','Fall 2026','Northfield University','https://northfield.invalid/sample',current_date)");
+  const c = uid(7), d=uid(8);
+  await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'eger-qa-c-abcdef1234@example.invalid',now()),($2,'other@example.invalid',now())",[c,d]);
+  await request(c, "insert into public.eger_applications(college,cycle,admission_target) values ('northfield','Fall 2026','2026-01-01'),('northfield','Fall 2027','2027-01-10')");
+  await request(d, "insert into public.eger_applications(college,cycle,admission_target) values ('northfield','Fall 2027','2027-02-02')");
+  await request(c, "insert into public.eger_tasks(college,cycle,track,task,done) values ('northfield','Fall 2026','admission','english',true)");
+  const [row] = await request(c, "select public.eger_student_export() as data");
+  assert.deepEqual(row.data,{schema_version:1,applications:[
+    {college:"northfield",cycle:"Fall 2026",admission_target:"2026-01-01",funding_target:null,tasks:[{track:"admission",task:"english",done:true}]},
+    {college:"northfield",cycle:"Fall 2027",admission_target:"2027-01-10",funding_target:null,tasks:[]}
+  ]});
+  await deny(request(null,"select public.eger_student_export()"));
+});
+test("isolated deletion requires explicit confirmation, same live session and recent password authentication", async () => {
+  const c=uid(7), d=uid(8), sessionC=uid(70), sessionD=uid(80);
+  await db.query("insert into auth.sessions(id,user_id) values ($1,$2),($3,$4)",[sessionC,c,sessionD,d]);
+  const claims={is_anonymous:false,session_id:sessionC,amr:[{method:"password",timestamp:Math.floor(Date.now()/1000)}]};
+  const remove=(person,confirm,extra)=>request(person,"select public.eger_delete_synthetic_student($1) as deleted",[confirm],"aal1",extra);
+  const yes="DELETE TEST ACCOUNT";
+  await deny(remove(c,yes,claims)); // Default disabled, including valid fixture.
+  await deny(request(c,"insert into eger_private.synthetic_privacy_enabled values(true)"));
+  await db.query("insert into eger_private.synthetic_privacy_enabled values(true)");
+  await deny(remove(null,yes,claims));
+  await deny(remove(c,"wrong",claims));
+  await deny(remove(c,yes,{...claims,is_anonymous:true}));
+  await deny(remove(c,yes,{...claims,session_id:sessionD}));
+  await deny(remove(c,yes,{...claims,session_id:uid(99)}));
+  await deny(remove(c,yes,{...claims,amr:[{method:"otp",timestamp:claims.amr[0].timestamp}]}));
+  await deny(remove(c,yes,{...claims,amr:[{method:"password",timestamp:claims.amr[0].timestamp-60}]}));
+  await deny(remove(d,yes,{...claims,session_id:sessionD}));
+  assert.deepEqual(await remove(c,yes,claims),[{deleted:true}]);
+  await count(c,plans,0);
+  await count(c,tasks,0);
+  await count(d,plans,1);
+  await deny(request(c,"insert into public.eger_applications(college,cycle) values ('northfield','Fall 2027')"),"23503");
+  const gone = await db.query("select id from auth.sessions where user_id=$1",[c]);
+  assert.equal(gone.rows.length,0);
+  await deny(remove(c,yes,claims));
 });
