@@ -34,7 +34,7 @@ async function shot(p, name) {
     throw Error();
   await p.screenshot({
     path: "test-results/synthetic/" + name + ".png",
-    fullPage: true,
+    fullPage: name !== "mobile",
   });
 }
 try {
