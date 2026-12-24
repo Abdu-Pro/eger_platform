@@ -17,11 +17,19 @@
   },
   "auth": {
     "enabled": true,
-    "site_url": "http://127.0.0.1:3000",
+    "site_url": "http://127.0.0.1:3314",
     "enable_signup": true,
     "enable_anonymous_sign_ins": false,
     "jwt_expiry": 120, "minimum_password_length": 12,
-    "email": { "enabled": true, "enable_confirmations": false }
+    "rate_limit": { "email_sent": 20 },
+    "email": {
+      "enabled": true, "enable_confirmations": true,
+      "otp_expiry": 60, "max_frequency": "1s",
+      "template": {
+        "confirmation": { "subject": "Synthetic confirmation", "content_path": "./supabase/templates/confirmation.html" },
+        "recovery": { "subject": "Synthetic recovery", "content_path": "./supabase/templates/recovery.html" }
+      }
+    }
   },
   "local_smtp": { "enabled": true, "port": 54324 },
   "experimental": { "stack": { "enabled": false } }

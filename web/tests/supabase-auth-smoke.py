@@ -38,9 +38,31 @@ s,d=call('GET',apps+'?select=*');check('guest cannot read private applications',
 s,d=call('POST',catalog,body={'college':'qa-unreviewed','cycle':'Fall 2027','display_name':'QA bogus','source':'https://qa.invalid/catalog','checked_on':'2026-12-24'});check('guest cannot publish arbitrary catalog record',s in (401,403),s)
 s,d=call('POST','/auth/v1/signup',body={});check('anonymous signup disabled',s>=400,s)
 run=secrets.token_hex(5); password='QA8!'+secrets.token_urlsafe(24)
+import time
+def confirm_fixture(address):
+ # The only mail service this harness may contact is the runner's Mailpit.
+ try:
+  for _ in range(30):
+   with client.open('http://127.0.0.1:54324/api/v1/messages',timeout=3) as resp:
+    messages=json.load(resp)['messages']
+   for msg in messages:
+    if not any(item['Address']==address for item in msg['To']): continue
+    with client.open('http://127.0.0.1:54324/api/v1/message/'+parse.quote(msg['ID'],safe=''),timeout=3) as resp:
+     html=json.load(resp)['HTML']
+    match=re.search(r'http://127[.]0[.]0[.]1:3314/account#confirm=([a-f0-9]{40,128})',html)
+    if not match: raise SystemExit('Unexpected local confirmation template')
+    return call('POST','/auth/v1/verify',body={'type':'signup','token_hash':match[1]})
+   time.sleep(.25)
+ except Exception:
+  raise SystemExit('Local mail reader unavailable') from None
+ raise SystemExit('Local confirmation missing')
+
 users=[]
 for label in ('a','b'):
- email=f'eger-qa-{label}-{run}@example.invalid'; s,d=call('POST','/auth/v1/signup',body={'email':email,'password':password});check(f'fictional user {label.upper()} receives valid auth session',s in (200,201) and isinstance(d,dict) and bool(d.get('access_token')) and bool(d.get('user',{}).get('id')),s);users.append((email,d['user']['id'],d['access_token'],d.get('refresh_token')))
+ email=f'eger-qa-{label}-{run}@example.invalid'; s,d=call('POST','/auth/v1/signup',body={'email':email,'password':password})
+ check(f'synthetic {label} signup needs confirmation',s in (200,201) and isinstance(d,dict) and not d.get('access_token'),s)
+ s,d=confirm_fixture(email)
+ check(f'fictional user {label.upper()} receives valid auth session',s in (200,201) and isinstance(d,dict) and bool(d.get('access_token')) and bool(d.get('user',{}).get('id')),s);users.append((email,d['user']['id'],d['access_token'],d.get('refresh_token')))
 ea,ua,ta,ra=users[0];eb,ub,tb,rb=users[1]
 check('two synthetic identities are distinct',ua!=ub)
 s,d=call('POST',apps,ta,fixture,pref);check('A creates an owned application',s==201 and d[0]['owner_id']==ua,s)
@@ -87,7 +109,12 @@ try:
     if r.status==200: break
   except Exception: time.sleep(.5)
  else: raise SystemExit('Test app unavailable')
- if subprocess.run(['node','tests/student.mjs']).returncode: raise SystemExit('Student checks failed')
+ student=subprocess.Popen(['node','tests/student.mjs'])
+ try:
+  result=subprocess.run(['node','tests/lifecycle.mjs'],env=dict(os.environ,EGER_TEST_RUN=run,EGER_TEST_PUBLIC_KEY=key))
+ finally:
+  student.wait(timeout=200)
+ if student.returncode or result.returncode: raise SystemExit('Browser checks failed')
 finally:
  server.terminate()
  server.wait(timeout=10)
