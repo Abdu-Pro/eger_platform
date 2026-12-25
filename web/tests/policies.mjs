@@ -164,7 +164,7 @@ test("publication projects only catalog fields and records immutable history", a
     "display_name",
     "source",
     "checked_on",
-    "admission_date","admission_source","aid_date","aid_source","version","withdrawn",
+    "admission_date","admission_source","aid_date","aid_source","version","withdrawn","facts",
   ]);
   await count(editor, history, 2);
   await count(alice, history, 0);
@@ -345,6 +345,38 @@ test("reviewed correction and withdrawal preserve saved targets and prevent stal
   await deny(request(publisher,"delete from eger_private.catalog_revisions"));
   const restore=await make("2027-03-01","correct",3);
   await decide(reviewer,restore,"approve");await deny(decide(publisher,restore,"publish"),"23505");
+});
+test("comprehensive facts require typed value, independent sourced review, valid wall times and coherent funding",async()=>{
+  const submit="select public.eger_staff_submit_evidence('qa-full','Fall 2027','QA Full','https://qa.invalid/catalog','Synthetic complete evidence',current_date,$1,'https://qa.invalid/admission',null,null,'new',0,$2) as id";
+  const today=new Date().toISOString().slice(0,10), past=new Date(Date.now()-91*86400000).toISOString().slice(0,10);
+  const f=(value,checked_on=today)=>({value,source:"https://qa.invalid/facts",checked_on});
+  const facts={tuition:f("28000"),living:f("12000"),sat:f("optional"),english:f("waiver-possible"),aid_route:f("merit-based"),aid_eligibility:f("may-apply"),cover_tuition:f("full"),cover_travel:f("excluded"),admission_clock:{...f("23:59"),zone:"America/New_York"}};
+  await deny(request(alice,submit,["2027-01-15",facts]));
+  await deny(request(editor,submit,["2027-01-15",facts],"aal1"));
+  for(const invalid of [
+    {...facts,tuition:f("-1")},
+    {...facts,tuition:{value:"28000",checked_on:today}},
+    {...facts,tuition:f("28000",past)},
+    {...facts,aid_route:f("none")},
+    {...facts,sat:f("guaranteed acceptance")},
+    {...facts,admission_clock:{...f("23:59"),zone:"EST"}},
+    {...facts,aid_clock:{...f("12:00"),zone:"UTC"}},
+    {...facts,unknown_key:f("arbitrary")},
+    {...facts,tuition:{...f("100"),secret:"private"}},
+  ]) await deny(request(editor,submit,["2027-01-15",invalid]),"23514");
+  await deny(request(editor,submit,["2027-03-14",{admission_clock:{...f("02:30"),zone:"America/New_York"}}]),"23514");
+  await deny(request(editor,submit,["2027-11-07",{admission_clock:{...f("01:30"),zone:"America/New_York"}}]),"23514");
+  const [{id}]=await request(editor,submit,["2027-01-15",facts]);
+  await deny(decide(publisher,id,"publish"));
+  await decide(reviewer,id,"approve");
+  await count(null,"select * from eger_catalog where college='qa-full'",0);
+  await decide(publisher,id,"publish");
+  const [row]=await request(null,"select facts from eger_catalog where college='qa-full'");
+  assert.deepEqual(row.facts,facts);
+  await deny(request(publisher,"update eger_catalog set facts='{}' where college='qa-full'"));
+  const old=await request(editor,"select public.eger_staff_submit_revision('qa-full','Fall 2027','QA Full','https://qa.invalid/catalog','Legacy correction',current_date,null,null,null,null,'correct',1) as id");
+  await decide(reviewer,old[0].id,"approve");
+  await deny(decide(publisher,old[0].id,"publish"),"23514");
 });
 test("role revocation applies to existing verified claims", async () => {
   await db.query("delete from eger_private.staff where actor=$1", [publisher]);
