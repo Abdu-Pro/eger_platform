@@ -164,7 +164,7 @@ test("publication projects only catalog fields and records immutable history", a
     "display_name",
     "source",
     "checked_on",
-    "admission_date","admission_source","aid_date","aid_source",
+    "admission_date","admission_source","aid_date","aid_source","version","withdrawn",
   ]);
   await count(editor, history, 2);
   await count(alice, history, 0);
@@ -307,6 +307,44 @@ test("date facts require specific sources, independent approval and immutable pr
   await count(alice,"update eger_applications set admission_target='2027-02-01' where college='qa-dates' returning *",1);
   await count(alice,"delete from eger_applications where college='qa-dates' returning *",1);
 
+});
+test("reviewed correction and withdrawal preserve saved targets and prevent stale publication",async()=>{
+  const submitRev="select public.eger_staff_submit_revision('qa-revisions','Fall 2027','QA Revisions','https://qa.invalid/catalog','Synthetic correction evidence',current_date,$1,$2,null,null,$3,$4) as id";
+  const args=(date,op,base)=>[date,date?"https://qa.invalid/admission":null,op,base];
+  const make=async(date,op,base)=>(await request(editor,submitRev,args(date,op,base)))[0].id;
+  const initial=await make("2027-02-12","new",0);
+  await decide(reviewer,initial,"approve");await decide(publisher,initial,"publish");
+  const plan="insert into public.eger_applications(college,cycle,admission_target) values ('qa-revisions','Fall 2027','2027-02-01') returning owner_id";
+  await count(alice,plan,1);
+  await count(alice,"insert into eger_tasks(college,cycle,track,task,done) values ('qa-revisions','Fall 2027','admission','english',true) returning task",1);
+  const correct=await make("2027-02-22","correct",1);
+  const conflicting=await make("2027-03-01","correct",1);
+  await deny(request(alice,submitRev,args("2027-02-22","correct",1)));
+  await deny(decide(publisher,correct,"publish"));
+  await decide(reviewer,correct,"approve");await decide(reviewer,conflicting,"approve");
+  const projection="select version,withdrawn,admission_date::text from eger_catalog where college='qa-revisions'";
+  assert.deepEqual(await request(null,projection),[{version:1,withdrawn:false,admission_date:"2027-02-12"}]);
+  await decide(publisher,correct,"publish");
+  await deny(decide(publisher,conflicting,"publish"),"23505");
+  await deny(decide(publisher,correct,"publish"),"23505");
+  assert.deepEqual(await request(null,projection),[{version:2,withdrawn:false,admission_date:"2027-02-22"}]);
+  assert.deepEqual(await request(alice,"select admission_target::text from eger_applications where college='qa-revisions'"),[{admission_target:"2027-02-01"}]);
+  await deny(request(editor,submitRev,args("2027-03-01","withdraw",2)),"23514");
+  const withdrawal=await make(null,"withdraw",2);
+  await decide(reviewer,withdrawal,"approve");await decide(publisher,withdrawal,"publish");
+  assert.deepEqual(await request(null,projection),[{version:3,withdrawn:true,admission_date:null}]);
+  await deny(request(other,plan));
+  await count(alice,"select * from eger_tasks where college='qa-revisions' and done",1);
+  await count(alice,"update eger_applications set admission_target='2027-02-02' where college='qa-revisions' returning *",1);
+  await deny(request(null,"select * from eger_private.catalog_revisions"));
+  await count(alice,"select * from eger_private.catalog_revisions",0);
+  await count(editor,"select * from eger_private.catalog_revisions",0);
+  const revisions=await request(reviewer,"select version,snapshot->>'admission_date' as admission_date from eger_private.catalog_revisions where college='qa-revisions' order by version");
+  assert.deepEqual(revisions,[{version:1,admission_date:"2027-02-12"},{version:2,admission_date:"2027-02-22"},{version:3,admission_date:null}]);
+  await deny(request(publisher,"update eger_private.catalog_revisions set snapshot='{}'"));
+  await deny(request(publisher,"delete from eger_private.catalog_revisions"));
+  const restore=await make("2027-03-01","correct",3);
+  await decide(reviewer,restore,"approve");await deny(decide(publisher,restore,"publish"),"23505");
 });
 test("role revocation applies to existing verified claims", async () => {
   await db.query("delete from eger_private.staff where actor=$1", [publisher]);
