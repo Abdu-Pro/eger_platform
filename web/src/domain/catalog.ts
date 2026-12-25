@@ -26,7 +26,7 @@ export type Datum = {
 type Coverage = Record<(typeof costs)[number], Datum>;
 export type College = {
   id: string;
-  publication?: { source: string; checkedOn: string; cycle: string; stale: boolean };
+  publication?: { source: string; checkedOn: string; cycle: string; stale: boolean; version: number; withdrawn: boolean };
   name: string;
   program: string;
   funding: Datum;

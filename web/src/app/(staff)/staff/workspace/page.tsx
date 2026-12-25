@@ -1,5 +1,5 @@
 import { Head, Panel } from "@/components/ui";
-import { config } from "@/server/student";
+import { config, published } from "@/server/student";
 import { queue, roles, staffIdentity } from "@/server/staff";
 export const dynamic = "force-dynamic";
 const api = "/api/staff";
@@ -102,6 +102,9 @@ export default async function Page({
           {who.role === "editor" && (
             <Panel title="Submit fictional college evidence">
               <form method="post" action={api} className="stack">
+                <p>For a correction or withdrawal, choose the current revision below; a withdrawn record cannot be republished in this slice.</p>
+                <label>Operation <select name="operation"><option value="new">New record</option><option value="correct">Correct published record</option><option value="withdraw">Withdraw published record</option></select></label>
+                <label>Base revision <input name="base_version" type="number" min="0" max="999999999" defaultValue="0" required /></label>
                 <label>
                   College identifier{" "}
                   <input
@@ -125,6 +128,7 @@ export default async function Page({
                 <label>
                   Checked on (UTC) <input name="date" type="date" required />
                 </label>
+                <p>For withdrawal keep the existing display name and leave all deadline fields blank. Explain the reason in the evidence note.</p>
                 <p>Optional calendar dates. Supply a separate fictional source for each known date; leave both fields blank if unknown. No closing hour is inferred.</p>
                 <label>Admission deadline <input name="admission" type="date" /></label>
                 <label>Admission deadline source <input name="admission_url" type="url" maxLength={200} /></label>
@@ -137,12 +141,15 @@ export default async function Page({
               </form>
             </Panel>
           )}
+          <Panel title="Current published revisions">
+            {(await published(who.db)).map(item=><p key={item.id}>{item.name} ({item.id}) · Revision {item.publication?.version} · {item.publication?.withdrawn ? "Withdrawn" : "Published"}</p>)}
+          </Panel>
           <Panel title="Independent review">
             {(await queue(who)).map((d) => (
               <article key={d.id} className="panel stack">
                 <h3>{d.display_name}</h3>
                 <p>
-                  {d.cycle} · {d.state}
+                  {d.cycle} · {d.state} · {d.operation} · Base revision {d.base_version}
                 </p>
                 <p>
                   {d.source} · {d.checked_on}

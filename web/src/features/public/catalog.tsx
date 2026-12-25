@@ -235,7 +235,7 @@ export function Profile({ item }: { item: College }) {
       </div>
       <div className="detail-grid dossier">
         <div className="stack">
-          {item.publication && <Panel title="Catalog evidence"><p>{item.publication.source} · {item.publication.cycle} · Checked {item.publication.checkedOn}</p><p>{item.publication.stale ? "Stale record. Verify again before relying on it." : "Independently published fictional evidence."}</p></Panel>}
+          {item.publication && <Panel title="Catalog evidence"><p>{item.publication.source} · {item.publication.cycle} · Checked {item.publication.checkedOn} · Revision {item.publication.version}</p><p>{item.publication.stale ? "Stale record. Verify again before relying on it." : "Independently published fictional evidence."}</p></Panel>}
           <Panel title="Application deadlines">
             <Dates item={item} />
           </Panel>

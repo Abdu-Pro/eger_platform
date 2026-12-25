@@ -155,7 +155,7 @@ test("removing and recreating never restores deleted progress", () => {
 
 test("published date-only facts preserve provenance and expire after 90 days", async()=>{
   const {publishedCollege}=await import("../src/domain/published.ts");
-  const row={college:"qa-test",cycle:"Fall 2027",display_name:"QA Test",source:"https://qa.invalid/catalog",checked_on:"2026-12-25",admission_date:"2027-02-12",admission_source:"https://qa.invalid/admission",aid_date:null,aid_source:null};
+  const row={college:"qa-test",cycle:"Fall 2027",display_name:"QA Test",source:"https://qa.invalid/catalog",checked_on:"2026-12-25",admission_date:"2027-02-12",admission_source:"https://qa.invalid/admission",aid_date:null,aid_source:null,version:1,withdrawn:false};
   const fresh=publishedCollege(row,"2026-12-25");
   assert.equal(fresh.facts[2].dateISO,"2027-02-12");
   assert.equal(fresh.facts[2].evidence.source,row.admission_source);
@@ -164,4 +164,14 @@ test("published date-only facts preserve provenance and expire after 90 days", a
   const stale=publishedCollege(row,"2027-03-26");
   assert.equal(stale.facts[2].state,"stale");
   assert.equal(stale.facts[2].dateISO,undefined);
+});
+
+test("withdrawn facts cannot become active deadlines",async()=>{
+  const {publishedCollege}=await import("../src/domain/published.ts");
+  const row={college:"qa-test",cycle:"Fall 2027",display_name:"QA Test",source:"https://qa.invalid/catalog",checked_on:"2026-12-25",admission_date:"2027-02-12",admission_source:"https://qa.invalid/admission",aid_date:null,aid_source:null,version:3,withdrawn:true};
+  const item=publishedCollege(row,"2026-12-25");
+  assert.equal(item.publication.withdrawn,true);
+  assert.equal(item.publication.version,3);
+  assert.equal(item.facts[2].state,"unknown");
+  assert.equal(item.facts[2].dateISO,undefined);
 });

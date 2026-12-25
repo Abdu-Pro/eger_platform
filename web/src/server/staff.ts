@@ -87,6 +87,7 @@ export type Draft = {
   checked_on: string;
   state: string;
   return_reason: string | null;
+  operation: "new" | "correct" | "withdraw"; base_version: number;
   admission_date: string | null; admission_source: string | null;
   aid_date: string | null; aid_source: string | null;
 };
@@ -99,7 +100,7 @@ export async function queue(who: Identity): Promise<Draft[]> {
 }
 export async function staffMutation(who: Identity, body: URLSearchParams) {
   const action = body.get("action");
-  if (who.role === "editor" && action === "submit" && (body.size === 7 || body.size === 11)) {
+  if (who.role === "editor" && action === "submit" && (body.size === 7 || body.size === 11 || body.size === 13)) {
     const college = body.get("college"),
       name = body.get("name"),
       evidence = body.get("evidence"),
@@ -127,15 +128,23 @@ export async function staffMutation(who: Identity, body: URLSearchParams) {
       d !== null && u !== null && ((!d && !u) ||
         (validTarget(d) && d >= "2000-01-01" && d <= "2099-12-31" &&
          u.length <= 200 && /^https:\/\/[a-z0-9-]+\.invalid\/[a-z0-9/-]+$/.test(u)));
-    if (body.size === 11 && (!validPair(admission,admissionUrl) || !validPair(aid,aidUrl))) return false;
-    const { error } = await who.db.rpc(body.size === 11 ? "eger_staff_submit_dates" : "eger_staff_submit", {
+    if (body.size >= 11 && (!validPair(admission,admissionUrl) || !validPair(aid,aidUrl))) return false;
+    const operation=body.get("operation"), version=body.get("base_version");
+    if (body.size === 13 && (
+      !operation || !["new","correct","withdraw"].includes(operation) ||
+      version===null || !/^\d{1,9}$/.test(version) ||
+      (operation==="new" ? Number(version)!==0 : Number(version)<1) ||
+      (operation==="withdraw" && Boolean(admission || aid || admissionUrl || aidUrl))
+    )) return false;
+    const { error } = await who.db.rpc(body.size === 13 ? "eger_staff_submit_revision" : body.size === 11 ? "eger_staff_submit_dates" : "eger_staff_submit", {
       college_id: college,
       intake: cycle,
       name,
       source_url: source,
       evidence_note: evidence,
       verified_date: date,
-      ...(body.size === 11 ? {admission:admission || null,admission_url:admissionUrl || null,aid:aid || null,aid_url:aidUrl || null} : {}),
+      ...(body.size >= 11 ? {admission:admission || null,admission_url:admissionUrl || null,aid:aid || null,aid_url:aidUrl || null} : {}),
+      ...(body.size===13 ? {revision_operation:operation,prior_version:Number(version)} : {}),
     });
     return !error;
   }

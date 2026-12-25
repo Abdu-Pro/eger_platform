@@ -8,5 +8,5 @@ export async function catalog() {
     if (process.env.EGER_MODE === "isolated-ci") throw Error("Catalog unavailable");
     return {items:colleges, connected:false};
   }
-  return {items:await published(client(c)), connected:true};
+  return {items:(await published(client(c))).filter(i=>!i.publication?.withdrawn), connected:true};
 }

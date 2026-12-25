@@ -42,7 +42,7 @@ export default async function Page({
     );
   const [saved,colleges] = data;
   const { state } = await searchParams;
-  const available = colleges.filter((i) => !i.publication?.stale && !saved.some((p) => p.id === i.id));
+  const available = colleges.filter((i) => !i.publication?.stale && !i.publication?.withdrawn && !saved.some((p) => p.id === i.id));
   return (
     <div className="planner">
       <Head
@@ -85,6 +85,7 @@ export default async function Page({
                 {progress.count} of {progress.total} tasks · {progress.status}
               </strong>
             </div>
+            {item.publication?.withdrawn && <p className="notice" role="status">College information withdrawn. Your private tasks and targets remain available; verify requirements independently.</p>}
             <progress
               aria-label={item.name + " progress"}
               max={progress.total}
