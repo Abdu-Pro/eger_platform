@@ -2,6 +2,13 @@
 
 These versions track the internal preview. No GitHub release or tag accompanies this milestone.
 
+## 0.9.0 — comprehensive reviewed catalog evidence
+
+- Added a bounded structured fact vocabulary for US annual tuition, living, fees and travel costs; international first-year aid routes, eligibility, distinct coverage, SAT and English requirements. Every known field has a fictional source and individual checked date. Unknown and stale information stays explicit.
+- Separate admission/aid date and closing-clock evidence supports allowlisted IANA US timezones, rejects ambiguous/nonexistent DST clocks, and displays the corresponding Ethiopian date/time. Date-only evidence stays date-only.
+- Staff review shows each proposed fact. Corrections replace the entire evidence set intentionally, with legacy partial corrections blocked for comprehensive records; withdrawal clears all active facts. Existing student targets/tasks remain intact. Connected comparison and funding screens display source-backed costs and coverage.
+- No real student data, verified real colleges or release deployment. Test-prep resources and real source validation remain future work.
+
 ## 0.8.1 — reviewed catalog corrections and withdrawal
 
 - A corrected record requires independent editor, reviewer and publisher, the exact current base revision, and fresh source/cycle checks. Competing older revisions cannot overwrite a more recent publication.

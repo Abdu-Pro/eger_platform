@@ -74,3 +74,5 @@ jobs:
             web/test-results/synthetic/lifecycle.png
             web/test-results/synthetic/staff.png
             web/test-results/synthetic/privacy.png
+            web/test-results/synthetic/catalog.png
+            web/test-results/synthetic/withdrawal.png
