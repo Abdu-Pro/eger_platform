@@ -135,7 +135,7 @@ export default async function Page({
                         >
                           {fields}
                           <input type="hidden" name="task" value={t.key} />
-                          <span>{t.label}</span>
+                          <span>{t.label}<small className="meta"><br/>{t.hint}</small></span>
                           <button
                             className={
                               "button " + (done ? "secondary" : "primary")

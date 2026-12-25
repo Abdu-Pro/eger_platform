@@ -39,7 +39,7 @@ export function tasksFor(c: College, track: Track) {
             : "Ask whether scores are required.",
       },
     ];
-  if (c.funding.state === "none")
+  if (c.funding.state === "none" && !c.publication)
     return [
       {
         key: "alternatives",
@@ -83,10 +83,11 @@ export function targetNote(target: string, due: Datum) {
   if (!due.dateISO)
     return "Deadline unknown. Confirm it before relying on your target.";
   if (!target) return "Choose a date for your own reminder.";
-  if (target > due.dateISO)
+  const comparisonDate=due.localTargetDate??due.dateISO;
+  if (target > comparisonDate)
     return "Your target is after the college date. Consider an earlier reminder.";
-  if (target === due.dateISO)
-    return "Same day as the college deadline. Check the closing time and time zone.";
+  if (target === comparisonDate)
+    return due.localTargetDate ? "Same Ethiopian calendar day as the college deadline. Check the precise EAT closing time." : "Same day as the college deadline. Check the closing time and time zone.";
   return "Personal reminder only. The college deadline stays unchanged.";
 }
 export function update(plans: Application[], action: Action): Application[] {

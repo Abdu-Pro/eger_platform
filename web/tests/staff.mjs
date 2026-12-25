@@ -213,6 +213,22 @@ try {
   await e.locator('input[name="admission_url"]').fill("https://qa.invalid/admission");
   await e.locator('input[name="aid"]').fill("2027-02-01");
   await e.locator('input[name="aid_url"]').fill("https://qa.invalid/aid");
+  await e.getByText("Comprehensive fact evidence (optional)",{exact:true}).click();
+  const fillFact=async(key,value,select=false,zone=null)=>{
+    const field=e.locator('[name="fact_'+key+'_value"]');
+    if(select) await field.selectOption(value); else await field.fill(value);
+    await e.locator('[name="fact_'+key+'_source"]').fill("https://qa.invalid/"+key.replaceAll("_","-"));
+    await e.locator('[name="fact_'+key+'_date"]').fill(specimen.verified_date);
+    if(zone) await e.locator('[name="fact_'+key+'_zone"]').selectOption(zone);
+  };
+  await fillFact("tuition","28000"); await fillFact("living","12000");
+  await fillFact("fees","1400"); await fillFact("travel","1000");
+  await fillFact("sat","optional",true); await fillFact("english","waiver-possible",true);
+  await fillFact("aid_route","merit-based",true); await fillFact("aid_eligibility","conditional",true);
+  await fillFact("cover_tuition","full",true); await fillFact("cover_living","excluded",true);
+  await fillFact("cover_travel","excluded",true);
+  await fillFact("admission_clock","23:59",false,"America/New_York");
+  await fillFact("aid_clock","17:00",false,"America/New_York");
   await click(e, "Submit for review");
   check(
     "editor creates immutable fictional draft",
@@ -291,7 +307,11 @@ try {
   );
   check("both date facts published with distinct sources", publicRows[0].admission_date==="2027-02-12" && publicRows[0].aid_date==="2027-02-01" && publicRows[0].admission_source==="https://qa.invalid/admission" && publicRows[0].aid_source==="https://qa.invalid/aid");
   await guest.goto(base + "/colleges/" + specimen.college_id);
-  check("public profile renders published dates without inferred time", await visible(guest,"2027-02-12 (date only; closing time and zone unknown)") && await visible(guest,"2027-02-01 (date only; closing time and zone unknown)"));
+  check("public profile renders published closing times with verified EAT conversion", await visible(guest,"2027-02-13 07:59 EAT") && await visible(guest,"2027-02-02 01:00 EAT"));
+  check("reviewed tuition, fee and travel estimates retain USD",await visible(guest,"$28,000.00 USD / year") && await visible(guest,"$1,400.00 USD / year") && await visible(guest,"$1,000.00 USD / year"));
+  check("international aid coverage is separate from eligibility",await visible(guest,"Full coverage of this category") && await visible(guest,"Excluded from this aid route") && await visible(guest,"Conditional eligibility"));
+  check("SAT and English policy are independently visible",await visible(guest,"Test optional") && await visible(guest,"Waiver may be available"));
+  check("catalog screenshot contains no private credentials", !/@|eyJ|password|secret|token/i.test(await guest.locator("body").innerText()));
   await guest.screenshot({path:"test-results/synthetic/catalog.png",fullPage:true});
   await guest.goto(base + "/colleges");
   await guest.getByRole("checkbox",{name:"Compare "+specimen.name}).check();
@@ -338,6 +358,8 @@ try {
   await e.locator('input[name="date"]').fill(specimen.verified_date);
   await e.locator('input[name="admission"]').fill("2027-02-25");
   await e.locator('input[name="admission_url"]').fill("https://qa.invalid/admission-updated");
+  await e.getByText("Comprehensive fact evidence (optional)",{exact:true}).click();
+  await fillFact("tuition","30000");
   await click(e,"Submit for review");
   const correctedId=(await (await rpc(e,"queue")).json()).find(d=>d.college===specimen.college_id && d.operation==="correct" && d.base_version===1)?.id;
   check("editor submits correction referencing version one through form",Boolean(correctedId));
@@ -354,7 +376,7 @@ try {
   const staleCorrection=await rpc(p,"decide",dec(competingId));
   check("stale reviewed correction rejected",staleCorrection.status()===409 && (await staleCorrection.json()).code==="23505");
   await guest.reload();
-  check("public shows corrected date, not previous",await visible(guest,"2027-02-25") && !(await visible(guest,"2027-02-12")));
+  check("public shows corrected date, not previous",await visible(guest,"2027-02-25") && !(await visible(guest,"2027-02-12")) && await visible(guest,"$30,000.00 USD / year") && !(await visible(guest,"$28,000.00 USD / year")));
   await guest.goto(base+"/student");
   const planSection=guest.locator("section").filter({has:guest.getByRole("heading",{name:specimen.name,exact:true})});
   check("student sees corrected date with saved target and task",await planSection.getByText("2027-02-25",{exact:false}).first().isVisible() && await planSection.getByLabel("Admission target").inputValue()==="2027-02-05" && await planSection.getByRole("button",{name:"Reopen Verify English requirements"}).isVisible());
@@ -369,8 +391,8 @@ try {
   check("withdrawn profile unavailable",missingProfile.status()===404 || await visible(guest,"This page could not be found"));
   await guest.goto(base+"/student");
   check("existing student plan survives withdrawal",await visible(guest,"College information withdrawn") && await planSection.getByLabel("Admission target").inputValue()==="2027-02-05" && await planSection.getByRole("button",{name:"Reopen Verify English requirements"}).isVisible());
-  const tombstone=await guest.request.get(rest+"/eger_catalog?college=eq."+specimen.college_id+"&select=version,withdrawn,admission_date,aid_date",{headers:{apikey:key}});
-  check("withdrawn public projection contains no active dates",JSON.stringify(await tombstone.json())===JSON.stringify([{version:3,withdrawn:true,admission_date:null,aid_date:null}]));
+  const tombstone=await guest.request.get(rest+"/eger_catalog?college=eq."+specimen.college_id+"&select=version,withdrawn,admission_date,aid_date,facts",{headers:{apikey:key}});
+  check("withdrawn public projection contains no active dates",JSON.stringify(await tombstone.json())===JSON.stringify([{version:3,withdrawn:true,admission_date:null,aid_date:null,facts:{}}]));
   const withdrawnPage=await browser.newPage();
   await withdrawnPage.request.post(base+"/api/session",{headers:{origin:base},form:{action:"login",student:"b"},maxRedirects:0});
   const btoken=(await withdrawnPage.context().cookies()).find(c=>c.name==="eger-test")?.value;

@@ -175,3 +175,34 @@ test("withdrawn facts cannot become active deadlines",async()=>{
   assert.equal(item.facts[2].state,"unknown");
   assert.equal(item.facts[2].dateISO,undefined);
 });
+
+test("precise US closing times resolve DST and EAT without guessing ambiguous times",async()=>{
+  const {closingInstant,eatLabel}=await import("../src/domain/evidence.ts");
+  assert.equal(eatLabel(closingInstant("2027-01-15","23:59","America/New_York")),"2027-01-16 07:59 EAT");
+  assert.equal(eatLabel(closingInstant("2027-07-15","23:59","America/New_York")),"2027-07-16 06:59 EAT");
+  assert.equal(closingInstant("2027-03-14","02:30","America/New_York"),null);
+  assert.equal(closingInstant("2027-11-07","01:30","America/New_York"),null);
+  assert.equal(closingInstant("2027-01-15","23:59","EST"),null);
+});
+test("published comprehensive facts distinguish costs, aid route, eligibility, coverage and stale clocks",async()=>{
+  const {publishedCollege}=await import("../src/domain/published.ts");
+  const f=(value,checked_on="2026-12-25")=>({value,source:"https://qa.invalid/facts",checked_on});
+  const row={college:"qa-evidence",cycle:"Fall 2027",display_name:"QA Evidence",source:"https://qa.invalid/catalog",checked_on:"2026-12-25",admission_date:"2027-01-15",admission_source:"https://qa.invalid/admission",aid_date:"2027-01-05",aid_source:"https://qa.invalid/aid",version:1,withdrawn:false,facts:{tuition:f("28000"),aid_route:f("merit-based"),aid_eligibility:f("conditional"),cover_tuition:f("full"),cover_travel:f("excluded"),sat:f("optional"),english:f("waiver-possible"),admission_clock:{...f("23:59"),zone:"America/New_York"},aid_clock:{...f("17:00","2026-09-26"),zone:"America/New_York"}}};
+  const college=publishedCollege(row,"2026-12-26");
+  assert.equal(college.facts[0].text,"$28,000.00 USD / year");
+  assert.equal(college.facts[1].state,"unknown");
+  assert.equal(college.coverage.Tuition.text,"Full coverage of this category");
+  assert.equal(college.coverage.Travel.text,"Excluded from this aid route");
+  assert.equal(college.coverage.Fees.state,"unknown");
+  assert.equal(college.facts[6].text,"Conditional eligibility; confirm the requirements");
+  assert.match(college.facts[2].text,/2027-01-16 07:59 EAT/);
+  assert.equal(college.facts[2].localTargetDate,"2027-01-16");
+  const {targetNote}=await import("../src/domain/planner.ts");
+  assert.match(targetNote("2027-01-16",college.facts[2]),/Same Ethiopian calendar day/);
+  assert.equal(college.facts[2].clockEvidence.status,"reviewed");
+  assert.match(college.facts[3].text,/date only/);
+  assert.equal(college.facts[3].clockEvidence.status,"stale");
+  const withdrawn=publishedCollege({...row,withdrawn:true},"2026-12-26");
+  assert.equal(withdrawn.facts[0].state,"unknown");
+  assert.equal(withdrawn.coverage.Tuition.state,"unknown");
+});

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { filter, criteria, cycle, pair, type College } from "@/domain/catalog";
+import { filter, criteria, cycle, pair, costs, type College } from "@/domain/catalog";
 import { Dates, Award } from "./funding";
 import { Head, Fact, Panel } from "@/components/ui";
 import { usePlan } from "@/components/workspace";
@@ -198,6 +198,11 @@ export function Compare({items,connected}: {items: College[];connected:boolean})
                 ))}
               </tr>
             ))}
+            {connected && rows.every(item=>item.publishedCosts) && <>
+              {(["Fees","Travel"] as const).map(cost=><tr key={cost}><th scope="row">{cost} estimate</th>{rows.map(item=><td key={item.id}><Fact value={item.publishedCosts![cost]}/></td>)}</tr>)}
+              <tr><th scope="row">International first-year aid route</th>{rows.map(item=><td key={item.id}><Fact value={item.funding}/></td>)}</tr>
+              {costs.map(cost=><tr key={"coverage-"+cost}><th scope="row">Aid coverage: {cost}</th>{rows.map(item=><td key={item.id}><Fact value={item.coverage![cost]}/></td>)}</tr>)}
+            </>}
           </tbody>
         </table>
       )}

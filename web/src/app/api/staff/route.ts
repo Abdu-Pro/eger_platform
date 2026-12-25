@@ -45,7 +45,7 @@ export async function POST(req: Request) {
       req.headers.get("content-type")?.split(";")[0] !==
         "application/x-www-form-urlencoded" ||
       !/^\d{1,4}$/.test(req.headers.get("content-length") ?? "") ||
-      Number(req.headers.get("content-length")) > 2500
+      Number(req.headers.get("content-length")) > 9500
     )
       return deny(400);
     const body = new URLSearchParams(await req.text());

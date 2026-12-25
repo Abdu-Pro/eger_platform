@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { client, config } from "@/server/student";
+import { evidenceFields,isClock,zones,type EvidenceFacts } from "@/domain/evidence";
 import { validTarget } from "@/domain/planner";
 
 export const staffCookie = "eger-staff-test";
@@ -87,6 +88,7 @@ export type Draft = {
   checked_on: string;
   state: string;
   return_reason: string | null;
+  facts: EvidenceFacts;
   operation: "new" | "correct" | "withdraw"; base_version: number;
   admission_date: string | null; admission_source: string | null;
   aid_date: string | null; aid_source: string | null;
@@ -100,7 +102,12 @@ export async function queue(who: Identity): Promise<Draft[]> {
 }
 export async function staffMutation(who: Identity, body: URLSearchParams) {
   const action = body.get("action");
-  if (who.role === "editor" && action === "submit" && (body.size === 7 || body.size === 11 || body.size === 13)) {
+  if (who.role === "editor" && action === "submit") {
+    const extra=evidenceFields.flatMap(([key])=>["value","source","date",...(isClock(key)?["zone"]:[])].map(s=>"fact_"+key+"_"+s));
+    const comprehensive=body.size===13+extra.length;
+    if (![7,11,13].includes(body.size) && !comprehensive) return false;
+    const baseKeys=["action","college","name","evidence","source","cycle","date",...(body.size>=11?["admission","admission_url","aid","aid_url"]:[]),...(body.size>=13?["operation","base_version"]:[])];
+    if ([...body.keys()].some(k=>!baseKeys.includes(k)&&!(comprehensive&&extra.includes(k))) || baseKeys.some(k=>!body.has(k))) return false;
     const college = body.get("college"),
       name = body.get("name"),
       evidence = body.get("evidence"),
@@ -130,13 +137,25 @@ export async function staffMutation(who: Identity, body: URLSearchParams) {
          u.length <= 200 && /^https:\/\/[a-z0-9-]+\.invalid\/[a-z0-9/-]+$/.test(u)));
     if (body.size >= 11 && (!validPair(admission,admissionUrl) || !validPair(aid,aidUrl))) return false;
     const operation=body.get("operation"), version=body.get("base_version");
-    if (body.size === 13 && (
+    if (body.size >= 13 && (
       !operation || !["new","correct","withdraw"].includes(operation) ||
       version===null || !/^\d{1,9}$/.test(version) ||
       (operation==="new" ? Number(version)!==0 : Number(version)<1) ||
       (operation==="withdraw" && Boolean(admission || aid || admissionUrl || aidUrl))
     )) return false;
-    const { error } = await who.db.rpc(body.size === 13 ? "eger_staff_submit_revision" : body.size === 11 ? "eger_staff_submit_dates" : "eger_staff_submit", {
+    const facts:EvidenceFacts={};
+    if(comprehensive) for(const [key,,options] of evidenceFields){
+      const val=body.get("fact_"+key+"_value"),src=body.get("fact_"+key+"_source"),checked=body.get("fact_"+key+"_date"),zone=isClock(key)?body.get("fact_"+key+"_zone"):null;
+      if(val===null||src===null||checked===null||(isClock(key)&&zone===null)) return false;
+      if(!val&&!src&&!checked&&!zone) continue;
+      if(!val||!src||!checked||src.length>200||!/^https:\/\/[a-z0-9-]+\.invalid\/[a-z0-9/-]+$/.test(src)||!validTarget(checked)) return false;
+      if(isClock(key)){
+        if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(val)||!zones.some(z=>z===zone)) return false;
+      }else if(options.length?!options.some(v=>v===val):!/^(0|[1-9]\d{0,6})([.]\d{1,2})?$/.test(val)) return false;
+      facts[key]={value:val,source:src,checked_on:checked,...(zone?{zone}:{})};
+    }
+    if(operation==="withdraw"&&Object.keys(facts).length) return false;
+    const { error } = await who.db.rpc(comprehensive ? "eger_staff_submit_evidence" : body.size === 13 ? "eger_staff_submit_revision" : body.size === 11 ? "eger_staff_submit_dates" : "eger_staff_submit", {
       college_id: college,
       intake: cycle,
       name,
@@ -144,7 +163,8 @@ export async function staffMutation(who: Identity, body: URLSearchParams) {
       evidence_note: evidence,
       verified_date: date,
       ...(body.size >= 11 ? {admission:admission || null,admission_url:admissionUrl || null,aid:aid || null,aid_url:aidUrl || null} : {}),
-      ...(body.size===13 ? {revision_operation:operation,prior_version:Number(version)} : {}),
+      ...(body.size>=13 ? {revision_operation:operation,prior_version:Number(version)} : {}),
+      ...(comprehensive?{evidence_facts:facts}:{}),
     });
     return !error;
   }

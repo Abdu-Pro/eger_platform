@@ -1,3 +1,4 @@
+import { evidenceFields,isClock,zones } from "@/domain/evidence";
 import { Head, Panel } from "@/components/ui";
 import { config, published } from "@/server/student";
 import { queue, roles, staffIdentity } from "@/server/staff";
@@ -134,6 +135,16 @@ export default async function Page({
                 <label>Admission deadline source <input name="admission_url" type="url" maxLength={200} /></label>
                 <label>Aid deadline <input name="aid" type="date" /></label>
                 <label>Aid deadline source <input name="aid_url" type="url" maxLength={200} /></label>
+                <details><summary>Comprehensive fact evidence (optional)</summary>
+                  <p>Enter all known facts for this revision; blanks mean unknown, not no aid. A correction replaces the full fact set. Every supplied fact requires its own fictional source and checked date. US annual costs are USD.</p>
+                  {evidenceFields.map(([key,label,options])=><fieldset key={key} className="stack">
+                    <legend>{label}</legend>
+                    <label>Value {options.length ? <select name={"fact_"+key+"_value"}><option value="">Unknown</option>{options.map(v=><option key={v} value={v}>{v}</option>)}</select> : <input name={"fact_"+key+"_value"} type={isClock(key) ? "time" : "number"} min={isClock(key)?undefined:0} max={isClock(key)?undefined:9999999.99} step={isClock(key)?undefined:".01"}/>}</label>
+                    {isClock(key)&&<label>Time zone <select name={"fact_"+key+"_zone"}><option value="">Unknown</option>{zones.map(z=><option key={z}>{z}</option>)}</select></label>}
+                    <label>Fact source <input type="url" maxLength={200} name={"fact_"+key+"_source"}/></label>
+                    <label>Fact checked on <input type="date" name={"fact_"+key+"_date"}/></label>
+                  </fieldset>)}
+                </details>
                 <input type="hidden" name="cycle" value="Fall 2027" />
                 <button className="button primary" name="action" value="submit">
                   Submit for review
@@ -155,6 +166,7 @@ export default async function Page({
                   {d.source} · {d.checked_on}
                 </p>
                 <p>{d.evidence}</p>
+                {evidenceFields.map(([key,label])=>d.facts[key]&&<p key={key}>{label}: {d.facts[key]?.value} {d.facts[key]?.zone} · {d.facts[key]?.source} · Checked {d.facts[key]?.checked_on}</p>)}
                 <p>Admission date: {d.admission_date ?? "Unknown"} {d.admission_source}</p>
                 <p>Aid date: {d.aid_date ?? "Unknown"} {d.aid_source}</p>
                 {d.state === "return" && d.return_reason && <p>Correction requested: {d.return_reason}</p>}
@@ -163,7 +175,7 @@ export default async function Page({
                   <form method="post" action={api} className="stack">
                     <input type="hidden" name="item" value={d.id} />
                     <label>
-                      All supplied sources and dates checked{" "}
+                      All supplied facts, sources and dates checked{" "}
                       <select name="source_ok">
                         <option value="no">Not yet</option>
                         <option value="yes">Yes</option>

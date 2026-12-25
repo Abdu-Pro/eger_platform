@@ -93,7 +93,7 @@ export async function session(c: Settings) {
 type Identity = NonNullable<Awaited<ReturnType<typeof session>>>;
 export async function published(db: ReturnType<typeof client>) {
   const {data,error} = await db.from("eger_catalog")
-    .select("college,cycle,display_name,source,checked_on,admission_date,admission_source,aid_date,aid_source,version,withdrawn")
+    .select("college,cycle,display_name,source,checked_on,admission_date,admission_source,aid_date,aid_source,version,withdrawn,facts")
     .eq("cycle",cycle).order("college").limit(250);
   if (error || !data || data.length === 250) throw Error("Catalog unavailable");
   return currentPublished(data as Published[],new Date().toISOString().slice(0,10));

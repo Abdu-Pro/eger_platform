@@ -19,6 +19,8 @@ type Evidence =
     };
 export type Datum = {
   dateISO?: string;
+  localTargetDate?: string;
+  clockEvidence?: {source:string;reviewed:string;sourceCycle:string;status:"reviewed"|"stale"};
   text: string;
   state: "known" | "unknown" | "stale" | "ineligible" | "none";
   evidence: Evidence;
@@ -26,6 +28,7 @@ export type Datum = {
 type Coverage = Record<(typeof costs)[number], Datum>;
 export type College = {
   id: string;
+  publishedCosts?: Record<(typeof costs)[number],Datum>;
   publication?: { source: string; checkedOn: string; cycle: string; stale: boolean; version: number; withdrawn: boolean };
   name: string;
   program: string;
@@ -180,7 +183,8 @@ export function evidenceNote(value: Datum) {
     " · Sample review " +
     e.reviewed +
     "." +
-    (e.status === "stale" ? " Prior cycle. Verify again before use." : "")
+    (e.status === "stale" ? " Needs fresh review before use." : "") +
+    (value.clockEvidence ? " Closing time source: " + value.clockEvidence.source + " · " + value.clockEvidence.sourceCycle + " · Checked " + value.clockEvidence.reviewed + (value.clockEvidence.status==="stale" ? " (stale)." : ".") : "")
   );
 }
 export function filter(query: string, status: string, items = colleges) {

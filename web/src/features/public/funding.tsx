@@ -31,6 +31,8 @@ export function Award({
         <h2>{item.award}</h2>
       </div>
       <Fact value={item.funding} />
+      {item.publishedCosts && <div className="coverage">{costs.map(cost=><div key={cost}><b>{cost} estimate</b><Fact value={item.publishedCosts![cost]}/></div>)}</div>}
+      {item.coverage && item.publication && <p>Coverage is separate from estimated costs. Full tuition is not a full ride. An aid route is not an award guarantee.</p>}
       {coverage ? (
         <div className="coverage">
           {costs.map((cost) => (
@@ -47,6 +49,7 @@ export function Award({
             : "This sample excludes first-year applicants from this grant only. Other funding has not been assessed."}
         </p>
       )}
+      {item.publication && !list && <div><strong>International first-year aid eligibility</strong><Fact value={item.facts[6]}/></div>}
       {list && (
         <>
           <Dates item={item} />
