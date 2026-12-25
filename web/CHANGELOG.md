@@ -2,6 +2,12 @@
 
 These versions track the internal preview. No GitHub release or tag accompanies this milestone.
 
+## 0.8.1 — reviewed catalog corrections and withdrawal
+
+- A corrected record requires independent editor, reviewer and publisher, the exact current base revision, and fresh source/cycle checks. Competing older revisions cannot overwrite a more recent publication.
+- Withdrawal preserves the college/cycle identity and private plans, removes active dates and public discovery/profile visibility, and blocks new saves at the database boundary. An explicit warning remains in existing plans.
+- Immutable internal publication snapshots and editorial events preserve previous evidence; direct public writes and history changes are denied. Real data, reactivation, comprehensive fact coverage, exact timezone deadlines and production remain future gates.
+
 ## 0.8.0 — connected catalog, first fact slice
 
 - Connected the isolated public directory, profiles, comparison, funding listing and student planner to the same published catalog. Disconnected Studio remains an explicitly fictional preview.
