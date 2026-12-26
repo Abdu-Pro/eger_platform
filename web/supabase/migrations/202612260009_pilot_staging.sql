@@ -28,11 +28,11 @@ begin
  if jsonb_array_length(data) not between 1 and 24 then return false; end if;
  for f in select value from jsonb_array_elements(data) loop
    if jsonb_typeof(f) is distinct from 'object' or not (f ?& array['key','kind','detail','sources','checked_on'])
-     or (f-array['key','kind','detail','sources','checked_on','date','time','days','year','amount','prior_date'])<>'{}'::jsonb
+     or (f-array['key','kind','detail','sources','checked_on','date','time','days','year','amount','prior_date','positions'])<>'{}'::jsonb
      or jsonb_typeof(f->'key') is distinct from 'string'
      or jsonb_typeof(f->'kind') is distinct from 'string'
      or jsonb_typeof(f->'detail') is distinct from 'string'
-     or length(trim(f->>'detail')) not between 3 and 800
+     or length(trim(f->>'detail')) not between 3 and 800 or f->>'detail' !~ '[^[:space:]]'
      or jsonb_typeof(f->'checked_on') is distinct from 'string'
      or f->>'checked_on' !~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$'
      or jsonb_typeof(f->'sources') is distinct from 'array' then return false; end if;
@@ -42,6 +42,13 @@ begin
      if jsonb_typeof(src) is distinct from 'string' or not eger_private.pilot_source(college,src#>>'{}') then return false; end if;
    end loop;
    k=f->>'key'; kind=f->>'kind';
+   if kind='conflict' then
+     if jsonb_typeof(f->'positions') is distinct from 'array' then return false; end if;
+     if jsonb_array_length(f->'sources')<2 or jsonb_array_length(f->'positions')<>jsonb_array_length(f->'sources') then return false; end if;
+     for src in select value from jsonb_array_elements(f->'positions') loop
+       if jsonb_typeof(src) is distinct from 'string' or length(trim(src#>>'{}')) not between 3 and 400 or (src#>>'{}') !~ '[^[:space:]]' then return false; end if;
+     end loop;
+   elsif f ? 'positions' then return false; end if;
    if k=any(seen) then return false; end if; seen=array_append(seen,k);
    if k in ('admission','aid') then
      if kind in ('calendar','applicant_local','override') then
@@ -52,7 +59,7 @@ begin
          if jsonb_typeof(f->'time') is distinct from 'string' or f->>'time' !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' or f ?| array['days','year','amount','prior_date'] then return false; end if;
        elsif kind='override' then
          if jsonb_typeof(f->'prior_date') is distinct from 'string' or f->>'prior_date' !~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$' or (f->>'prior_date')::date=d or (f->>'prior_date')::date not between date '2026-08-01' and date '2027-08-31'
-         or jsonb_array_length(f->'sources')<2 or f ?| array['time','days','year','amount'] then return false; end if;
+         or jsonb_array_length(f->'sources')<>2 or f ?| array['time','days','year','amount'] then return false; end if;
        elsif f ?| array['time','days','year','amount','prior_date'] then return false; end if;
      elsif kind='relative_offer' then
        if k<>'aid' or jsonb_typeof(f->'days') is distinct from 'number' or f->>'days' !~ '^[0-9]{1,3}$' or (f->>'days')::int not between 1 and 90 or f ?| array['date','time','year','amount','prior_date'] then return false; end if;
@@ -86,15 +93,37 @@ create table eger_private.pilot_drafts (
  revision int not null check(revision between 1 and 999),
  checked_on date not null default current_date,
  claims jsonb not null,
- unique(college,cycle,revision),
+ unique(college,cycle,round,revision),
+ check(case college
+ when 'harvard' then display_name='Harvard University' and round='RD'
+ when 'yale' then display_name='Yale University' and round='RD'
+ when 'mit' then display_name='Massachusetts Institute of Technology' and round='RA'
+ when 'princeton' then display_name='Princeton University' and round='RD'
+ when 'rochester' then display_name='University of Rochester' and round='RD'
+ when 'vanderbilt' then display_name='Vanderbilt University' and round='RD'
+ when 'richmond' then display_name='University of Richmond' and round='RD'
+ when 'berea' then display_name='Berea College' and round='international-fall'
+ when 'amherst' then display_name='Amherst College' and round='RD'
+ when 'bowdoin' then display_name='Bowdoin College' and round='RD'
+ when 'qa-pilot' then display_name ~ '^Synthetic Pilot Evidence [0-9]{1,3}$'
+ else false end),
  check(eger_private.valid_pilot(college,claims,checked_on))
 );
 alter table eger_private.pilot_drafts enable row level security;
 revoke all on eger_private.pilot_drafts from public,anon,authenticated;
 grant select on eger_private.pilot_drafts to authenticated;
 grant insert(college,cycle,display_name,round,revision,claims) on eger_private.pilot_drafts to authenticated;
+-- Test fixture namespace is disabled unless the disposable harness explicitly enables it.
+create table eger_private.pilot_fixture_enabled (enabled boolean primary key check(enabled));
+revoke all on eger_private.pilot_fixture_enabled from public,anon,authenticated;
+create function eger_private.pilot_fixture_mode() returns boolean
+language sql stable security definer set search_path='' as $$
+ select exists(select from eger_private.pilot_fixture_enabled where enabled)
+$$;
+revoke all on function eger_private.pilot_fixture_mode() from public,anon,authenticated;
+grant execute on function eger_private.pilot_fixture_mode() to authenticated;
 create policy pilot_submit on eger_private.pilot_drafts for insert to authenticated
- with check(author=(select auth.uid()) and (select eger_private.duty())='editor');
+ with check(author=(select auth.uid()) and (select eger_private.duty())='editor' and (college<>'qa-pilot' or (select eger_private.pilot_fixture_mode())));
 create policy pilot_queue on eger_private.pilot_drafts for select to authenticated using
  ((select eger_private.duty()) in ('reviewer','publisher') or ((select eger_private.duty())='editor' and author=(select auth.uid())));
 create function public.eger_staff_pilot_submit(college_id text, intake text, name text, application_round text, revision_number int, source_claims jsonb)
@@ -105,10 +134,10 @@ $$;
 create function public.eger_staff_pilot_queue() returns jsonb
 language sql stable security invoker set search_path='' as $$
  select coalesce(jsonb_agg(jsonb_build_object('id',d.id,'college',d.college,'cycle',d.cycle,
- 'display_name',d.display_name,'round',d.round,'revision',d.revision,'claims',d.claims)
- order by d.college,d.revision),'[]'::jsonb) from
- (select * from eger_private.pilot_drafts order by college,revision limit 100) d
- where eger_private.duty() is not null
+ 'display_name',d.display_name,'round',d.round,'revision',d.revision,'latest',d.rank=1,'claims',d.claims)
+ order by d.college,d.round,d.revision),'[]'::jsonb) from
+ (select p.*,row_number() over(partition by college,cycle,round order by revision desc) as rank from eger_private.pilot_drafts p) d
+ where eger_private.duty() is not null and d.rank<=3
 $$;
 revoke all on function public.eger_staff_pilot_submit(text,text,text,text,int,jsonb),public.eger_staff_pilot_queue() from public,anon,authenticated;
 grant execute on function public.eger_staff_pilot_submit(text,text,text,text,int,jsonb),public.eger_staff_pilot_queue() to authenticated;

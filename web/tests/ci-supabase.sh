@@ -75,6 +75,7 @@ for attempt in $(seq 1 30); do
 done
 echo 'Enabling deletion only in the disposable test stack.'
 "$cli" db query "insert into eger_private.synthetic_privacy_enabled values (true)" > "$workdir/privacy-enable.log" 2>&1
+"$cli" db query "insert into eger_private.pilot_fixture_enabled values (true)" > "$workdir/pilot-enable.log" 2>&1
 echo 'Seeding fictional catalog entries.'
 "$cli" db query "insert into public.eger_catalog (college,cycle,display_name,source,checked_on) values ('qa-fictional','Fall 2027','Synthetic QA College','https://qa.invalid/catalog',current_date), ('northfield','Fall 2027','Northfield University','https://northfield.invalid/catalog',current_date), ('harbor','Fall 2027','Harbor College','https://harbor.invalid/catalog',current_date), ('harbor','Fall 2026','Harbor College','https://harbor.invalid/catalog',current_date), ('meadow','Fall 2027','Meadow Institute','https://meadow.invalid/catalog',current_date), ('cedar','Fall 2027','Cedar Arts College','https://cedar.invalid/catalog',current_date) on conflict do nothing" > "$workdir/seed.log" 2>&1
 "$cli" db query "update public.eger_catalog set admission_date='2027-01-15',admission_source='https://northfield.invalid/admission',aid_date='2027-01-05',aid_source='https://northfield.invalid/aid' where college='northfield' and cycle='Fall 2027'" > "$workdir/seed-dates.log" 2>&1

@@ -19,9 +19,12 @@ function prepare(r, replacements) {
     assert.equal(typeof source,"string");
     return {key,kind,detail,sources:[source],checked_on:checked,...extra};
   };
-  const note = q=>[q.value,q.note,q.reason].filter(Boolean).join("; ");
+  const note = q=>[q.value,q.note,q.reason].filter(v=>v!==null && v!==undefined && v!=="").join("; ");
   const items=[];
   const a=r.admission, b=r.aid;
+  // Never silently discard a known closing time that this review slice cannot represent.
+  assert.ok(r.clock?.basis==="applicant_local" || r.clock?.value===null,"Unsupported admission clock; preserve in research until modeled");
+  assert.equal(r.aid_clock?.value,null,"Unsupported aid clock; preserve in research until modeled");
   if(r.clock?.basis==="applicant_local") items.push(claim("admission","applicant_local",note(a),a.source,{date:a.value,time:r.clock.time}));
   else if(a.value) items.push(claim("admission","calendar",note(a),a.source,{date:a.value}));
   else items.push(claim("admission","unknown",note(a),a.source));
@@ -29,15 +32,15 @@ function prepare(r, replacements) {
   else items.push(claim("aid","unknown",note(b),b.source));
   for(const key of ["sat","english","aid_route","aid_eligibility","coverage","aid_process"]){
     const q=r[key];
-    items.push(claim(key,q.value===null?"unknown":"note",note(q),q.source));
+    items.push(claim(key,q.value==null?"unknown":"note",note(q),q.source));
   }
   const c=r.cost;
   for(const key of ["tuition","housing","food","fees","travel"]){
     const amount=key==="fees"?c.mandatory_fees:c[key];
     if(typeof amount==="number" && ["2026-27","2027-28"].includes(c.academic_year))
       items.push(claim(key,c.academic_year==="2026-27"?"historical_cost":"current_cost",
-        "USD gross annual amount, "+c.academic_year+". "+c.note,c.source,{year:c.academic_year,amount}));
-    else items.push(claim(key,"unknown", (amount && typeof amount==="object"?"General range USD "+amount.min+"–"+amount.max+"; not a student-specific estimate. ":"No verified point amount. ")+c.note,c.source));
+        "USD gross annual amount, "+c.academic_year+". "+(c.note??"Source notes unavailable."),c.source,{year:c.academic_year,amount}));
+    else items.push(claim(key,"unknown", (amount && typeof amount==="object"?"General range USD "+amount.min+"–"+amount.max+"; not a student-specific estimate. ":"No verified point amount. ")+(c.note??"Source notes unavailable."),c.source));
   }
   if(r.notes?.length) items.push(claim("conditions","note",r.notes.join(" "),a.source));
   for(const [key,value] of Object.entries(replacements??{})){
@@ -85,6 +88,6 @@ try{
   assert.equal((await request(null,"select count(*)::int as n from public.eger_catalog"))[0].n,0);
   assert.equal(queue.filter(r=>r.claims.some(c=>c.kind==="conflict")).length,1);
   assert.equal(queue.filter(r=>r.claims.some(c=>c.kind==="relative_offer")).length,1);
-  await writeFile(dst,JSON.stringify({status:"PRIVATE STAGED DRAFTS – no approval, publication or reminder authority",source_checked:checked,staging_runtime:"disposable PGlite with real project migrations and synthetic editor/reviewer roles",queue},null,2),{encoding:"utf8",flag:"wx"});
+  await writeFile(dst,JSON.stringify({status:"PRIVATE STAGED DRAFTS – no approval, publication or reminder authority",source_checked:checked,staging_runtime:"disposable PGlite with real project migrations and synthetic editor/reviewer roles",queue},null,2),{encoding:"utf8",flag:"wx",mode:0o600});
   console.log("PASS: 10 private drafts staged under editor; reviewer sees 10; student sees 0; public catalog contains 0.");
 }finally{await db.close();}

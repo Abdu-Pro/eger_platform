@@ -386,6 +386,10 @@ const pilotSubmit=(person,fixture,aal="aal2")=>request(person,"select public.ege
 const pilotQueue=async(person,aal="aal2")=>(await request(person,"select public.eger_staff_pilot_queue() as q",[],aal))[0].q;
 test("pilot source registry denies external hosts and URL confusion",async()=>{
   const good=pilotFixture();
+  await deny(pilotSubmit(editor,good)); // Fictional namespace disabled by default.
+  await deny(request(editor,"insert into eger_private.pilot_fixture_enabled values(true)"));
+  await db.exec("insert into eger_private.pilot_fixture_enabled values(true)");
+
   for(const src of ["http://qa.invalid/aid","https://qa.invalid.attacker.com/aid","https://qa.invalid@attacker.com/aid","https://qa.invalid:443/aid","https://qa.invalid/aid?x=y","https://qa.invalid/aid#x","https://qa.invalid/a/../aid","https://qa.invalid/a//aid","https://qa.invalid/%2e/aid","https://college.harvard.edu/admissions/apply"]){
     const bad=structuredClone(good);bad.source_claims[0].sources=[src];
     await deny(pilotSubmit(editor,bad),"23514");
@@ -402,6 +406,9 @@ test("pilot draft is editor-only with MFA and immutable; no public path",async()
   await deny(pilotSubmit(reviewer,fixture));
   await deny(pilotSubmit(publisher,fixture));
   await deny(pilotSubmit(editor,fixture,"aal1"));
+  await deny(request(editor,"insert into eger_private.pilot_drafts(author,checked_on,college,cycle,display_name,round,revision,claims) values ($1,current_date,'qa-pilot','Fall 2027','Synthetic Pilot Evidence 1','RD',1,$2)",[reviewer,JSON.stringify(fixture.source_claims)]));
+  await deny(pilotSubmit(editor,{...fixture,name:"Misleading institution"}),"23514");
+
   const before=await request(null,"select count(*)::int n from public.eger_catalog");
   const [{id}]=await pilotSubmit(editor,fixture);
   assert.equal((await pilotQueue(editor)).length,1);
@@ -439,6 +446,10 @@ test("pilot validates closed fields, exact deadline semantics and study-year cos
     f=>f.source_claims[0].checked_on="2020-01-01",
     f=>f.source_claims[0].secret="disallowed extra key",
     f=>f.source_claims[0].detail="x".repeat(801),
+    f=>f.source_claims[0].detail="\n\n\n",
+    f=>f.source_claims[0].checked_on="2099-01-01",
+    f=>{f.source_claims[0].kind="relative_offer";delete f.source_claims[0].date;delete f.source_claims[0].time;f.source_claims[0].days=7},
+
     f=>f.source_claims.pop(),
     f=>f.source_claims.push(structuredClone(f.source_claims[0])),
     f=>{f.source_claims[1].kind="conflict";delete f.source_claims[1].days;f.source_claims[1].date="2027-01-05"}
@@ -446,6 +457,17 @@ test("pilot validates closed fields, exact deadline semantics and study-year cos
   for(const mutate of mutations){const f=pilotFixture("relative_offer",4);mutate(f);await deny(pilotSubmit(editor,f),"23514");}
 });
 
+test("pilot latest revisions cannot be hidden by historical volume",async()=>{
+  for(let rev=4;rev<=7;rev++) await pilotSubmit(editor,pilotFixture("relative_offer",rev));
+  const q=await pilotQueue(reviewer);
+  assert.deepEqual(q.map(d=>[d.revision,d.latest]),[[5,false],[6,false],[7,true]]);
+  const bad=pilotFixture("override",8);bad.source_claims[1].sources=["https://qa.invalid/aid-original"];
+  await deny(pilotSubmit(editor,bad),"23514");
+  const same=pilotFixture("override",8);same.source_claims[1].prior_date=same.source_claims[1].date;
+  await deny(pilotSubmit(editor,same),"23514");
+  const conflict=pilotFixture("conflict",8);delete conflict.source_claims[1].positions;
+  await deny(pilotSubmit(editor,conflict),"23514");
+});
 test("role revocation applies to existing verified claims", async () => {
   await db.query("delete from eger_private.staff where actor=$1", [publisher]);
   assert.deepEqual(
