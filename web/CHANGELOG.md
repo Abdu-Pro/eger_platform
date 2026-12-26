@@ -52,3 +52,10 @@ These versions track the internal preview. No GitHub release or tag accompanies 
 
 - Introduced the Studio 04.4 web foundation, themes, Discover, Explore, Compare and the saved shortlist.
 - Added fictional college profiles, funding breakdowns and evidence states.
+
+## 0.11.0 — candidate
+
+- Private, immutable source staging and exact institution-specific URL host validation. No automatic source retrieval or publication bridge.
+- Rich deadline semantics (applicant-local, relative, conflict, explicit override) and separate current/historical cost years in a staff-only review panel.
+- Local private research adapter uses the same migration constraints; synthetic CI checks permission boundaries and ensures no public projection.
+- v0.10.0 was a private research milestone with no source-code release.
