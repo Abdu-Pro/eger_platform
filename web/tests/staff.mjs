@@ -1,3 +1,4 @@
+import { pilotFixture } from "./pilot-fixture.mjs";
 import { chromium } from "playwright-core";
 import { createHmac } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -198,6 +199,30 @@ try {
   const e = pages.editor,
     r = pages.reviewer,
     p = pages.publisher;
+  const relative=pilotFixture(), conflicted=pilotFixture("conflict",2), override=pilotFixture("override",3);
+  check("pilot anonymous queue RPC denied", [401,403].includes((await rpc(guest,"pilot_queue",{},true)).status()));
+  check("pilot student cannot read staging queue",JSON.stringify(await (await rpc(guest,"pilot_queue")).json())==="[]");
+  check("pilot student cannot submit",await forbidden(await rpc(guest,"pilot_submit",relative)));
+  check("pilot reviewer cannot submit",await forbidden(await rpc(r,"pilot_submit",relative)));
+  check("pilot publisher cannot submit",await forbidden(await rpc(p,"pilot_submit",relative)));
+  const forged=structuredClone(relative);forged.source_claims[0].sources=["https://qa.invalid.attacker.com/aid"];
+  const invalid=await rpc(e,"pilot_submit",forged);
+  check("pilot host confusion rejected by database",invalid.status()===400 && (await invalid.json()).code==="23514");
+  for(const f of [relative,conflicted,override]) check("pilot editor stages fictional revision "+f.revision_number,(await rpc(e,"pilot_submit",f)).ok());
+  const pile=await (await rpc(r,"pilot_queue")).json();
+  check("pilot reviewer sees three private revisions",pile.length===3);
+  check("pilot cannot be published by legacy publisher",await forbidden(await rpc(p,"decide",{item:pile[0].id,action:"publish",source_ok:true,cycle_ok:true,note:null})));
+  await r.reload();
+  check("pilot reviewer sees applicant-local deadline",await visible(r,"2027-01-05 23:59 applicant local time"));
+  check("pilot reviewer sees relative deadline",await visible(r,"Within 7 days of admission offer"));
+  check("pilot reviewer sees conflict without fixed deadline",await visible(r,"Conflicting source instructions"));
+  check("pilot reviewer sees superseding deadline",await visible(r,"Superseding date 2027-02-01"));
+  check("pilot reviewer sees historical cost year",await visible(r,"Historical 2026-27"));
+  const pilotPanel=r.locator("section").filter({has:r.getByRole("heading",{name:"Private pilot source drafts",exact:true})});
+  check("pilot screenshot contains fictional evidence only", !(await pilotPanel.innerText()).match(/@|eyJ|password|secret|token/i));
+  await pilotPanel.screenshot({path:"test-results/synthetic/pilot.png"});
+  const absent=await guest.request.get(rest+"/eger_catalog?college=eq.qa-pilot&select=college",{headers:{apikey:key}});
+  check("pilot has no public catalog projection",absent.ok() && JSON.stringify(await absent.json())==="[]");
   await e
     .getByRole("textbox", { name: "College identifier" })
     .fill(specimen.college_id);

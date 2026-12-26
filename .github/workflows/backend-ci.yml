@@ -76,3 +76,4 @@ jobs:
             web/test-results/synthetic/privacy.png
             web/test-results/synthetic/catalog.png
             web/test-results/synthetic/withdrawal.png
+            web/test-results/synthetic/pilot.png

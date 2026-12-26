@@ -1,9 +1,22 @@
 import { evidenceFields,isClock,zones } from "@/domain/evidence";
 import { Head, Panel } from "@/components/ui";
 import { config, published } from "@/server/student";
-import { queue, roles, staffIdentity } from "@/server/staff";
+import { queue, roles, staffIdentity, pilotQueue, type PilotClaim } from "@/server/staff";
 export const dynamic = "force-dynamic";
 const api = "/api/staff";
+function pilotLabel(claim: PilotClaim) {
+  switch (claim.kind) {
+    case "calendar": return claim.date + " (date only; closing time unknown)";
+    case "applicant_local": return claim.date + " " + claim.time + " applicant local time";
+    case "relative_offer": return "Within " + claim.days + " days of admission offer";
+    case "conflict": return "Conflicting source instructions — no fixed deadline";
+    case "override": return "Superseding date " + claim.date + " (previously " + claim.prior_date + ")";
+    case "historical_cost": return "Historical " + claim.year + " — USD " + claim.amount;
+    case "current_cost": return "Current intake " + claim.year + " — USD " + claim.amount;
+    case "unknown": return "Unknown / verification needed";
+    default: return "Source note";
+  }
+}
 function Exit() {
   return (
     <form method="post" action={api}>
@@ -154,6 +167,19 @@ export default async function Page({
           )}
           <Panel title="Current published revisions">
             {(await published(who.db)).map(item=><p key={item.id}>{item.name} ({item.id}) · Revision {item.publication?.version} · {item.publication?.withdrawn ? "Withdrawn" : "Published"}</p>)}
+          </Panel>
+          <Panel title="Private pilot source drafts">
+            <p className="notice">Draft staging only. No approval, publication, student access or automatic reminders from this queue. Source URLs are displayed as text; the application never fetches them.</p>
+            {(await pilotQueue(who)).map(d => <article key={d.id} className="panel stack">
+              <h3>{d.display_name}</h3>
+              <p>{d.cycle} · {d.round} · Draft revision {d.revision} · Not approved</p>
+              {d.claims.map(c => <details key={c.key}>
+                <summary>{c.key.replaceAll("_", " ")}: {pilotLabel(c)}</summary>
+                <p>{c.detail}</p>
+                <p>Checked {c.checked_on}</p>
+                {c.sources.map((source,i)=><p key={i} style={{overflowWrap:"anywhere"}}>{source}</p>)}
+              </details>)}
+            </article>)}
           </Panel>
           <Panel title="Independent review">
             {(await queue(who)).map((d) => (

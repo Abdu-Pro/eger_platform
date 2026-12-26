@@ -192,3 +192,18 @@ export async function staffMutation(who: Identity, body: URLSearchParams) {
   });
   return !error;
 }
+
+export type PilotClaim = {
+  key: string; kind: string; detail: string; sources: string[]; checked_on: string;
+  date?: string; time?: string; days?: number; year?: string; amount?: number; prior_date?: string;
+};
+export type PilotDraft = {
+  id: string; college: string; cycle: string; display_name: string; round: string;
+  revision: number; claims: PilotClaim[];
+};
+export async function pilotQueue(who: Identity): Promise<PilotDraft[]> {
+  if (!who.role) return [];
+  const { data, error } = await who.db.rpc("eger_staff_pilot_queue");
+  if (error || !Array.isArray(data)) throw Error("Pilot draft queue unavailable");
+  return data;
+}
