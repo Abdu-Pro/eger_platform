@@ -195,11 +195,11 @@ export async function staffMutation(who: Identity, body: URLSearchParams) {
 
 export type PilotClaim = {
   key: string; kind: string; detail: string; sources: string[]; checked_on: string;
-  date?: string; time?: string; days?: number; year?: string; amount?: number; prior_date?: string;
+  date?: string; time?: string; days?: number; year?: string; amount?: number; prior_date?: string; positions?: string[];
 };
 export type PilotDraft = {
   id: string; college: string; cycle: string; display_name: string; round: string;
-  revision: number; claims: PilotClaim[];
+  revision: number; latest: boolean; claims: PilotClaim[];
 };
 export async function pilotQueue(who: Identity): Promise<PilotDraft[]> {
   if (!who.role) return [];
