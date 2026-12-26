@@ -1,3 +1,4 @@
+import { pilotFixture } from "./pilot-fixture.mjs";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 import { test, after } from "node:test";
@@ -378,6 +379,73 @@ test("comprehensive facts require typed value, independent sourced review, valid
   await decide(reviewer,old[0].id,"approve");
   await deny(decide(publisher,old[0].id,"publish"),"23514");
 });
+
+// Pilot source staging is independent of the public catalog and approval workflow.
+const pilotSubmit=(person,fixture,aal="aal2")=>request(person,"select public.eger_staff_pilot_submit($1,$2,$3,$4,$5,$6) as id",[
+  fixture.college_id,fixture.intake,fixture.name,fixture.application_round,fixture.revision_number,JSON.stringify(fixture.source_claims)],aal);
+const pilotQueue=async(person,aal="aal2")=>(await request(person,"select public.eger_staff_pilot_queue() as q",[],aal))[0].q;
+test("pilot source registry denies external hosts and URL confusion",async()=>{
+  const good=pilotFixture();
+  for(const src of ["http://qa.invalid/aid","https://qa.invalid.attacker.com/aid","https://qa.invalid@attacker.com/aid","https://qa.invalid:443/aid","https://qa.invalid/aid?x=y","https://qa.invalid/aid#x","https://qa.invalid/a/../aid","https://qa.invalid/a//aid","https://qa.invalid/%2e/aid","https://college.harvard.edu/admissions/apply"]){
+    const bad=structuredClone(good);bad.source_claims[0].sources=[src];
+    await deny(pilotSubmit(editor,bad),"23514");
+  }
+  const r=await request(editor,"select eger_private.pilot_source('harvard','https://college.harvard.edu/admissions/apply/first-year-applicants') as valid");
+  assert.equal(r[0].valid,true);
+  const x=await request(editor,"select eger_private.pilot_source('yale','https://college.harvard.edu/admissions/apply') as valid");
+  assert.equal(x[0].valid,false);
+});
+test("pilot draft is editor-only with MFA and immutable; no public path",async()=>{
+  const fixture=pilotFixture();
+  await deny(pilotSubmit(null,fixture));
+  await deny(pilotSubmit(alice,fixture));
+  await deny(pilotSubmit(reviewer,fixture));
+  await deny(pilotSubmit(publisher,fixture));
+  await deny(pilotSubmit(editor,fixture,"aal1"));
+  const before=await request(null,"select count(*)::int n from public.eger_catalog");
+  const [{id}]=await pilotSubmit(editor,fixture);
+  assert.equal((await pilotQueue(editor)).length,1);
+  assert.equal((await pilotQueue(other)).length,0);
+  assert.equal((await pilotQueue(alice)).length,0);
+  assert.equal((await pilotQueue(editor,"aal1")).length,0);
+  assert.equal((await pilotQueue(reviewer)).length,1);
+  assert.equal((await pilotQueue(publisher)).length,1);
+  await deny(pilotQueue(null));
+  await deny(request(editor,"update eger_private.pilot_drafts set revision=2"));
+  await deny(request(editor,"delete from eger_private.pilot_drafts"));
+  await deny(decide(publisher,id,"publish"));
+  assert.deepEqual(await request(null,"select count(*)::int n from public.eger_catalog"),before);
+  await deny(pilotSubmit(editor,fixture),"23505");
+});
+test("pilot preserves relative, conflicting and superseded dates without guessing",async()=>{
+  await pilotSubmit(editor,pilotFixture("conflict",2));
+  await pilotSubmit(editor,pilotFixture("override",3));
+  const q=await pilotQueue(reviewer);
+  const details=q.map(d=>d.claims.find(c=>c.key==="aid"));
+  assert.equal(details[0].days,7);assert.equal(details[0].date,undefined);
+  assert.equal(details[1].kind,"conflict");assert.equal(details[1].date,undefined);
+  assert.equal(details[2].prior_date,"2027-01-15");assert.equal(details[2].date,"2027-02-01");
+  const cost=q[0].claims.find(c=>c.key==="tuition");
+  assert.equal(cost.year,"2026-27");assert.equal(cost.kind,"historical_cost");
+});
+test("pilot validates closed fields, exact deadline semantics and study-year costs",async()=>{
+  const mutations=[
+    f=>f.source_claims[0].date="2027-02-30",
+    f=>f.source_claims[0].time="24:00",
+    f=>f.source_claims[1].date="2027-01-05",
+    f=>f.source_claims[1].days=0,
+    f=>f.source_claims[8].year="2027-28",
+    f=>f.source_claims[8].amount=-10,
+    f=>f.source_claims[0].checked_on="2020-01-01",
+    f=>f.source_claims[0].secret="disallowed extra key",
+    f=>f.source_claims[0].detail="x".repeat(801),
+    f=>f.source_claims.pop(),
+    f=>f.source_claims.push(structuredClone(f.source_claims[0])),
+    f=>{f.source_claims[1].kind="conflict";delete f.source_claims[1].days;f.source_claims[1].date="2027-01-05"}
+  ];
+  for(const mutate of mutations){const f=pilotFixture("relative_offer",4);mutate(f);await deny(pilotSubmit(editor,f),"23514");}
+});
+
 test("role revocation applies to existing verified claims", async () => {
   await db.query("delete from eger_private.staff where actor=$1", [publisher]);
   assert.deepEqual(
