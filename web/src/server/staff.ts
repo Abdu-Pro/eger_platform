@@ -102,6 +102,31 @@ export async function queue(who: Identity): Promise<Draft[]> {
 }
 export async function staffMutation(who: Identity, body: URLSearchParams) {
   const action = body.get("action");
+  if (action === "pilot_approve" || action === "pilot_return" || action === "pilot_rehearse") {
+    const item = body.get("item"), note = body.get("note");
+    if (!item || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(item)
+      || !note || note.trim().length < 3 || note.length > 500) return false;
+    const fixed = new Set(["action", "item", "note"]);
+    const keys = ["admission","aid","sat","english","aid_route","aid_eligibility","coverage","aid_process","tuition","housing","food","fees","travel","conditions"];
+    const kinds = ["calendar","applicant_local","relative_offer","override","historical_cost","current_cost","unknown","conflict","note"];
+    let result;
+    if (who.role === "reviewer" && action === "pilot_approve") {
+      if (body.get("cycle_ok") !== "yes" || [...body.keys()].some(k => !fixed.has(k) && k !== "cycle_ok" && !(k.startsWith("claim_") && keys.includes(k.slice(6))))) return false;
+      const claim_checks: Record<string,{kind:string;verdict:string}> = {};
+      for (const [k,v] of body.entries()) {
+        if (!k.startsWith("claim_")) continue;
+        if (!kinds.includes(v)) return false;
+        claim_checks[k.slice(6)] = {kind:v, verdict:v === "unknown" || v === "conflict" ? "unresolved" : "supported_as_stated"};
+      }
+      if (Object.keys(claim_checks).length < 13) return false;
+      result = await who.db.rpc("eger_staff_pilot_review",{item,decision:"approve",claim_checks,cycle_ok:true,note});
+    } else if (who.role === "reviewer" && action === "pilot_return" && body.size === 3 && [...body.keys()].every(k=>fixed.has(k))) {
+      result = await who.db.rpc("eger_staff_pilot_review",{item,decision:"return",claim_checks:{},cycle_ok:false,note});
+    } else if (who.role === "publisher" && action === "pilot_rehearse" && body.size === 4 && [...body.keys()].every(k=>fixed.has(k)||k==="confirmation") && body.get("confirmation") === "PRIVATE QA ONLY") {
+      result = await who.db.rpc("eger_staff_pilot_rehearse",{item,confirmation:"PRIVATE QA ONLY",note});
+    } else return false;
+    return result.error?.code === "23505" ? "stale" as const : !result.error;
+  }
   if (who.role === "editor" && action === "submit") {
     const extra=evidenceFields.flatMap(([key])=>["value","source","date",...(isClock(key)?["zone"]:[])].map(s=>"fact_"+key+"_"+s));
     const comprehensive=body.size===13+extra.length;
@@ -116,7 +141,7 @@ export async function staffMutation(who: Identity, body: URLSearchParams) {
       date = body.get("date");
     if (
       !college ||
-      !/^qa-[a-z0-9-]{2,50}$/.test(college) ||
+      !/^qa-[a-z0-9-]{2,50}$/.test(college) || college === "qa-pilot" ||
       !name ||
       name.length > 100 ||
       !evidence ||
@@ -200,6 +225,12 @@ export type PilotClaim = {
 export type PilotDraft = {
   id: string; college: string; cycle: string; display_name: string; round: string;
   revision: number; latest: boolean; claims: PilotClaim[];
+  state: "pending" | "approve" | "return" | "rehearsed";
+  submitted_at: string | null; review_note: string | null; reviewed_at: string | null;
+  rehearsed_at: string | null; rehearsal_note: string | null;
+  claim_checks: Record<string,{kind:string;verdict:string}> | null;
+  dispositions: Record<string,{kind:string;disposition:string;reason:string}> | null;
+  can_review: boolean; can_rehearse: boolean; fresh: boolean;
 };
 export async function pilotQueue(who: Identity): Promise<PilotDraft[]> {
   if (!who.role) return [];

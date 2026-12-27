@@ -1,7 +1,7 @@
 import { pilotFixture } from "./pilot-fixture.mjs";
 import { chromium } from "playwright-core";
 import { createHmac } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 const base = "http://127.0.0.1:3314",
   endpoint = base + "/api/staff";
 const rest = "http://127.0.0.1:54321/rest/v1";
@@ -223,6 +223,96 @@ try {
   await pilotPanel.screenshot({path:"test-results/synthetic/pilot.png"});
   const absent=await guest.request.get(rest+"/eger_catalog?college=eq.qa-pilot&select=college",{headers:{apikey:key}});
   check("pilot has no public catalog projection",absent.ok() && JSON.stringify(await absent.json())==="[]");
+  // v0.12: test the actual provider-backed editor, reviewer and publisher
+  // journeys, including concurrent replay and the full untouched public catalog.
+  const entirePublic=async()=>JSON.stringify(await (await guest.request.get(rest+"/eger_catalog?select=*&order=college.asc,cycle.asc",{headers:{apikey:key}})).json());
+  const publicBefore=await entirePublic();
+  const claimChecks=d=>Object.fromEntries(d.claims.map(c=>[c.key,{kind:c.kind,verdict:["unknown","conflict"].includes(c.kind)?"unresolved":"supported_as_stated"}]));
+  const reviewBody=(d,action="approve")=>({item:d.id,decision:action,claim_checks:action==="approve"?claimChecks(d):{},cycle_ok:action==="approve",note:"Fictional independent review"});
+  const rehearsalBody=d=>({item:d.id,confirmation:"PRIVATE QA ONLY",note:"Fictional independent rehearsal"});
+  const newest=async()=>(await (await rpc(r,"pilot_queue")).json()).find(d=>d.college==="qa-pilot"&&d.latest);
+  const latest3=await newest();
+  check("legacy pilot identity denied before any public projection", (await rpc(e,"submit",{...specimen,college_id:"qa-pilot"})).status()===400);
+  check("student pilot decision denied",await forbidden(await rpc(guest,"pilot_review",reviewBody(latest3))));
+  check("publisher pilot review denied",await forbidden(await rpc(p,"pilot_review",reviewBody(latest3))));
+  check("reviewer promotion without approval denied",await forbidden(await rpc(r,"pilot_rehearse",rehearsalBody(latest3))));
+  check("older pilot revision cannot be reviewed",(await rpc(r,"pilot_review",reviewBody(pile[0]))).status()===409);
+  check("incomplete pilot claim attestation denied",(await rpc(r,"pilot_review",{...reviewBody(latest3),claim_checks:{}})).status()===400);
+  check("cross-origin pilot review denied",(await post(r,{action:"pilot_return",item:latest3.id,note:"Return from cross origin"},"https://other.invalid")).status()===403);
+  const approvalForm=pilotPanel.locator("form").filter({has:r.getByRole("button",{name:"Approve synthetic draft privately",exact:true})});
+  for(const box of await approvalForm.locator('input[name^="claim_"]').all()) await box.check();
+  await approvalForm.locator('input[name="cycle_ok"]').check();
+  await approvalForm.locator('textarea[name="note"]').fill("Review all exact synthetic claim semantics");
+  await click(r,"Approve synthetic draft privately");
+  check("reviewer approves exact latest fixture through staff interface",await visible(r,"Editorial action saved") && (await newest()).state==="approve");
+  const races=await Promise.all([rpc(p,"pilot_rehearse",rehearsalBody(latest3)),rpc(p,"pilot_rehearse",rehearsalBody(latest3))]);
+  check("concurrent promotion rehearsal creates exactly one private receipt",races.filter(a=>a.ok()).length===1 && races.filter(a=>a.status()===409).length===1 && (await newest()).state==="rehearsed");
+  check("new revision supersedes private rehearsal", (await rpc(e,"pilot_submit",pilotFixture("relative_offer",4))).ok());
+  const latest4=await newest();
+  check("superseded reviewed revision cannot be rehearsed again",(await rpc(p,"pilot_rehearse",rehearsalBody(latest3))).status()===409);
+  await r.reload();
+  const returnForm=pilotPanel.locator("form").filter({has:r.getByRole("button",{name:"Return synthetic draft for correction",exact:true})});
+  await returnForm.locator('textarea[name="note"]').fill("Check the synthetic relative deadline");
+  await click(r,"Return synthetic draft for correction");
+  check("reviewer returns incorrect evidence through staff interface",(await newest()).state==="return");
+  check("returned pilot draft cannot be rehearsed",await forbidden(await rpc(p,"pilot_rehearse",rehearsalBody(latest4))));
+  check("editor submits replacement revision",(await rpc(e,"pilot_submit",pilotFixture("conflict",5))).ok());
+  const latest5=await newest();
+  const reviewRaces=await Promise.all([rpc(r,"pilot_review",reviewBody(latest5)),rpc(r,"pilot_review",reviewBody(latest5))]);
+  check("concurrent approval creates exactly one immutable review",reviewRaces.filter(a=>a.ok()).length===1 && reviewRaces.filter(a=>a.status()===409).length===1);
+  await p.reload();
+  const pPanel=p.locator("section").filter({has:p.getByRole("heading",{name:"Private pilot source drafts",exact:true})});
+  const rehearseForm=pPanel.locator("form").filter({has:p.getByRole("button",{name:"Rehearse private promotion",exact:true})});
+  await rehearseForm.locator('input[name="confirmation"]').check();
+  await rehearseForm.locator('textarea[name="note"]').fill("Private-only mapping rehearsal");
+  await click(p,"Rehearse private promotion");
+  const done=await newest();
+  check("publisher rehearses only the private approved revision via browser",done.state==="rehearsed" && done.dispositions.aid.disposition==="withheld" && done.dispositions.tuition.disposition==="withheld" && done.dispositions.housing.disposition==="candidate_only");
+  check("pilot review and rehearsal change no public catalog contents",(await entirePublic())===publicBefore);
+  check("new screenshot is synthetic only and carries no credentials",!(await pPanel.innerText()).match(/@|eyJ|password|secret|token/i));
+  await pPanel.screenshot({path:"test-results/synthetic/pilot-review.png"});
+  // Deterministic lock/revocation interleaving in disposable real Postgres:
+  // hold the stream row, begin an authenticated review, observe it blocked,
+  // revoke the reviewer while holding that lock, then release and prove denial.
+  check("new revision available for lock/offboarding proof",(await rpc(e,"pilot_submit",pilotFixture("relative_offer",6))).ok());
+  const latest6=await newest();
+  const reviewerId=fixtures.reviewer.id;
+  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(reviewerId))throw Error("Bad synthetic reviewer");
+  const dbArgs=["exec","-i","supabase_db_eger-ci-test","psql","-U","postgres","-d","postgres","-At","-v","ON_ERROR_STOP=1"];
+  const hold=spawn("docker",dbArgs,{stdio:["pipe","pipe","pipe"]});
+  let unlocked=false, output="";
+  hold.stderr.resume();
+  try {
+    const lockPid=await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error("Lock holder not ready")),8000);
+      hold.on("error",e=>{clearTimeout(timer);reject(e)});
+      hold.on("exit",()=>{clearTimeout(timer);reject(Error("Lock holder exited"))});
+      hold.stdout.on("data",b=>{
+        output+=b.toString();
+        const m=output.match(/LOCKED:(\d+)/);
+        if(m){clearTimeout(timer);resolve(Number(m[1]));}
+      });
+      hold.stdin.write("begin; select revision from eger_private.pilot_heads where college='qa-pilot' and cycle='Fall 2027' and round='RD' for update; select 'LOCKED:'||pg_backend_pid();\n");
+    });
+    const heldReview=rpc(r,"pilot_review",reviewBody(latest6));
+    let waiting=false;
+    for(let attempt=0;attempt<30&&!waiting;attempt++){
+      const result=execFileSync("docker",[...dbArgs,"-c", "select exists(select 1 from pg_stat_activity where "+lockPid+"=any(pg_blocking_pids(pid)))"],{encoding:"utf8"}).trim();
+      waiting=result==="t";
+      if(!waiting) await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    check("real reviewer transaction is blocked on stream head",waiting);
+    const holderDone=new Promise((resolve,reject)=>hold.on("exit",code=>code===0?resolve():reject(Error("Lock holder failed"))));
+    hold.stdin.end("delete from eger_private.staff where actor='"+reviewerId+"' and duty='reviewer'; commit;\n");
+    await holderDone; unlocked=true;
+    check("in-flight review denied after reviewer revocation",await forbidden(await heldReview));
+    const still=(await (await rpc(p,"pilot_queue")).json()).find(d=>d.id===latest6.id);
+    check("revoked in-flight decision wrote no receipt",still?.state==="pending");
+  } finally {
+    if(!unlocked){hold.stdin.destroy();hold.kill();}
+    // Fixed synthetic row only, restore for subsequent historic checks.
+    execFileSync(process.env.EGER_TEST_CLI,["db","query","insert into eger_private.staff(actor,duty) values('"+reviewerId+"','reviewer') on conflict(actor) do update set duty='reviewer'"],{stdio:"ignore"});
+  }
   await e
     .getByRole("textbox", { name: "College identifier" })
     .fill(specimen.college_id);
@@ -461,8 +551,12 @@ try {
     "revoked staff UI denies queue",
     !(await visible(p, "Independent review")),
   );
+  const signedOutReviewToken=await token(r);
+  check("reviewer token remains current immediately before logout",Boolean(signedOutReviewToken) && (await (await rpc(r,"duty")).json())==="reviewer");
   await click(r, "Sign out");
   check("sign-out clears staff cookie", !(await token(r)) && await visible(r, "Signed out."));
+  const reuse=await r.request.post(rest+"/rpc/eger_staff_pilot_review",{headers:{apikey:key,Authorization:"Bearer "+signedOutReviewToken,"Content-Type":"application/json"},data:reviewBody(latest6)});
+  check("signed-out reviewer token cannot perform direct pilot mutation",Boolean(signedOutReviewToken) && await forbidden(reuse));
   const badLogout = await post(r, { action: "logout" });
   check("unconfirmed staff logout is reported", badLogout.status() === 303 && badLogout.headers().location.endsWith("?state=unconfirmed"));
   console.log("PASS: " + passed + " real staff browser and RPC checks");

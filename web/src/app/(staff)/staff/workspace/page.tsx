@@ -9,10 +9,10 @@ function pilotLabel(claim: PilotClaim) {
     case "calendar": return claim.date + " (date only; closing time unknown)";
     case "applicant_local": return claim.date + " " + claim.time + " applicant local time";
     case "relative_offer": return "Within " + claim.days + " days of admission offer";
-    case "conflict": return ["admission","aid"].includes(claim.key) ? "Conflicting source instructions — no fixed deadline" : "Conflicting evidence — verification needed";
+    case "conflict": return ["admission","aid"].includes(claim.key) ? "Conflicting source instructions â€” no fixed deadline" : "Conflicting evidence â€” verification needed";
     case "override": return "Superseding date " + claim.date + " (previously " + claim.prior_date + "); closing time unknown";
-    case "historical_cost": return "Historical " + claim.year + " — USD " + claim.amount;
-    case "current_cost": return "Current intake " + claim.year + " — USD " + claim.amount;
+    case "historical_cost": return "Historical " + claim.year + " â€” USD " + claim.amount;
+    case "current_cost": return "Current intake " + claim.year + " â€” USD " + claim.amount;
     case "unknown": return "Unknown / verification needed";
     default: return "Source note";
   }
@@ -20,17 +20,45 @@ function pilotLabel(claim: PilotClaim) {
 async function PilotPanel({who}: {who: NonNullable<Awaited<ReturnType<typeof staffIdentity>>>}) {
   const drafts=await pilotQueue(who).catch(()=>null);
   return <Panel title="Private pilot source drafts">
-    <p className="notice">Draft staging only. No approval, publication, student access or automatic reminders. Latest three accessible revisions per college and round; older history is retained privately. Source URLs are plain text and never fetched by the application.</p>
+    <p className="notice">Private editorial rehearsal. Only the synthetic QA fixture can be reviewed or rehearsed here; real college drafts remain unapproved and cannot be published. Latest three accessible revisions per college and round; older history stays private. Source URLs are plain text and never fetched by the application.</p>
     {!drafts && <p role="alert">Pilot queue unavailable. Existing editorial work remains available.</p>}
     {drafts?.map(d => <article key={d.id} className="panel stack">
       <h3>{d.display_name}</h3>
-      <p>{d.college} | {d.cycle} | {d.round} | Draft revision {d.revision} | {d.latest?"Latest draft":"Older draft"} | Not approved</p>
+      <p>{d.college} | {d.cycle} | {d.round} | Draft revision {d.revision} | {d.latest?"Latest draft":"Superseded draft"} | {d.state === "rehearsed" ? "Private rehearsal recorded" : d.state === "approve" ? "Reviewed privately; not public" : d.state === "return" ? "Returned for correction" : "Not reviewed"}</p>
+      {!d.fresh && <p role="status" className="notice">Evidence needs a fresh source check; do not advance this revision.</p>}
+      {d.review_note && <p>Review note: {d.review_note} ({d.reviewed_at?.slice(0,10)})</p>}
+      {d.rehearsal_note && <p>Private rehearsal: {d.rehearsal_note} ({d.rehearsed_at?.slice(0,10)})</p>}
       {d.claims.map(c => <details key={c.key}>
         <summary>{c.key.replaceAll("_", " ")}: {pilotLabel(c)}</summary>
         <p>{c.detail}</p>
         <p>Checked {c.checked_on}</p>
-        {c.sources.map((source,i)=><p key={i} style={{overflowWrap:"anywhere"}}>{c.kind==="override"?(i===0?"Previous source: ":"Superseding source: "):""}{source}{c.positions?.[i] ? " — "+c.positions[i] : ""}</p>)}
+        {c.sources.map((source,i)=><p key={i} style={{overflowWrap:"anywhere"}}>{c.kind==="override"?(i===0?"Previous source: ":"Superseding source: "):""}{source}{c.positions?.[i] ? " - "+c.positions[i] : ""}</p>)}
+        {d.claim_checks?.[c.key] && <p>Review: {d.claim_checks[c.key].verdict === "unresolved" ? "Unresolved" : "Supported as stated; limitations retained"}</p>}
+        {d.dispositions?.[c.key] && <p>Private rehearsal: {d.dispositions[c.key].disposition === "withheld" ? "Withheld" : "Candidate only"} - {d.dispositions[c.key].reason}</p>}
       </details>)}
+      {d.can_review && <>
+        {d.fresh && <form method="post" action={api} className="stack">
+          <input type="hidden" name="item" value={d.id} />
+          <fieldset className="stack">
+            <legend>Review every exact claim and retain its limits</legend>
+            {d.claims.map(c => <label key={c.key}><input type="checkbox" name={"claim_"+c.key} value={c.kind} required /> {c.key.replaceAll("_"," ")}: {c.kind === "unknown" || c.kind === "conflict" ? "Retain as unresolved" : "Source supports this claim as stated"}</label>)}
+            <label><input type="checkbox" name="cycle_ok" value="yes" required /> Intake and application round checked</label>
+          </fieldset>
+          <label>Independent review reason <textarea name="note" required minLength={3} maxLength={500}/></label>
+          <button className="button primary" name="action" value="pilot_approve">Approve synthetic draft privately</button>
+        </form>}
+        <form method="post" action={api} className="stack">
+          <input type="hidden" name="item" value={d.id}/>
+          <label>Correction requested <textarea name="note" required minLength={3} maxLength={500}/></label>
+          <button className="button secondary" name="action" value="pilot_return">Return synthetic draft for correction</button>
+        </form>
+      </>}
+      {d.can_rehearse && <form method="post" action={api} className="stack">
+        <input type="hidden" name="item" value={d.id}/>
+        <label><input type="checkbox" name="confirmation" value="PRIVATE QA ONLY" required /> I understand this creates only a private synthetic rehearsal receipt, not a publication.</label>
+        <label>Rehearsal reason <textarea name="note" required minLength={3} maxLength={500}/></label>
+        <button className="button primary" name="action" value="pilot_rehearse">Rehearse private promotion</button>
+      </form>}
     </article>)}
   </Panel>;
 }
@@ -82,6 +110,7 @@ export default async function Page({
           Request denied. Check your access and try again.
         </p>
       )}
+      {state === "stale" && <p role="alert" className="notice">This revision or decision has changed. Reload the latest draft before acting.</p>}
       {state === "saved" && (
         <p role="status" className="notice">
           Editorial action saved.
@@ -129,7 +158,7 @@ export default async function Page({
       ) : (
         <>
           <p className="notice">
-            Verified {who.role} access · MFA required on every action
+            Verified {who.role} access Â· MFA required on every action
           </p>
           {who.role === "editor" && (
             <Panel title="Submit fictional college evidence">
@@ -184,7 +213,7 @@ export default async function Page({
             </Panel>
           )}
           <Panel title="Current published revisions">
-            {(await published(who.db)).map(item=><p key={item.id}>{item.name} ({item.id}) · Revision {item.publication?.version} · {item.publication?.withdrawn ? "Withdrawn" : "Published"}</p>)}
+            {(await published(who.db)).map(item=><p key={item.id}>{item.name} ({item.id}) Â· Revision {item.publication?.version} Â· {item.publication?.withdrawn ? "Withdrawn" : "Published"}</p>)}
           </Panel>
           <PilotPanel who={who} />
           <Panel title="Independent review">
@@ -192,13 +221,13 @@ export default async function Page({
               <article key={d.id} className="panel stack">
                 <h3>{d.display_name}</h3>
                 <p>
-                  {d.cycle} · {d.state} · {d.operation} · Base revision {d.base_version}
+                  {d.cycle} Â· {d.state} Â· {d.operation} Â· Base revision {d.base_version}
                 </p>
                 <p>
-                  {d.source} · {d.checked_on}
+                  {d.source} Â· {d.checked_on}
                 </p>
                 <p>{d.evidence}</p>
-                {evidenceFields.map(([key,label])=>d.facts[key]&&<p key={key}>{label}: {d.facts[key]?.value} {d.facts[key]?.zone} · {d.facts[key]?.source} · Checked {d.facts[key]?.checked_on}</p>)}
+                {evidenceFields.map(([key,label])=>d.facts[key]&&<p key={key}>{label}: {d.facts[key]?.value} {d.facts[key]?.zone} Â· {d.facts[key]?.source} Â· Checked {d.facts[key]?.checked_on}</p>)}
                 <p>Admission date: {d.admission_date ?? "Unknown"} {d.admission_source}</p>
                 <p>Aid date: {d.aid_date ?? "Unknown"} {d.aid_source}</p>
                 {d.state === "return" && d.return_reason && <p>Correction requested: {d.return_reason}</p>}

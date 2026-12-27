@@ -81,7 +81,8 @@ export async function POST(req: Request) {
       return s ? setSession(go("verified"), s) : go("failed");
     }
     if (!who.role) return deny(403);
-    return go((await staffMutation(who, body)) ? "saved" : "failed");
+    const outcome = await staffMutation(who, body);
+    return go(outcome === "stale" ? "stale" : outcome ? "saved" : "failed");
   } catch {
     return deny(503);
   }

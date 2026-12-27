@@ -7,6 +7,7 @@ on:
       - 'web/supabase/**'
       - 'web/src/**'
       - 'web/tests/**'
+      - 'web/scripts/**'
       - 'web/*.ts'
       - 'web/*.mjs'
       - 'web/tsconfig.json'
@@ -77,3 +78,4 @@ jobs:
             web/test-results/synthetic/catalog.png
             web/test-results/synthetic/withdrawal.png
             web/test-results/synthetic/pilot.png
+            web/test-results/synthetic/pilot-review.png
