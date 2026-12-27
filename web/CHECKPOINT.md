@@ -1,4 +1,4 @@
-# Development checkpoint · Admissions foundation
+# Development checkpoint Â· Admissions foundation
 
 Base commit `59d947a26317d241dd9b819ea31a69174b23183d`. Development branch `develop/eger-2-foundation`. The application lives under `web/`. Use the [local setup](README.md) to run the preview.
 
@@ -79,3 +79,9 @@ Baseline: [v0.8.1 CI 51773536747](https://github.com/Abdu-Pro/eger_platform/acti
 The real draft dataset is retained privately outside Git and remains unapproved for publication. The code contains only source-host rules and fictional test claims. The isolated source queue cannot be promoted through the legacy publisher function. Local lint/typecheck/build, 18 domain and 29 SQL tests, and locked npm audit (0 known vulnerabilities) passed; CI verification required for the exact pushed SHA. Review scope includes official Supabase RLS/function guidance (https://supabase.com/docs/guides/database/postgres/row-level-security and https://supabase.com/docs/guides/database/functions), Next.js advisories (https://github.com/vercel/next.js/security/advisories), and strict URL validation with no network retrieval. No dependencies, production hosts, real account services, or main branch changed.
 
 Claude Pro independently reviewed the exact public candidate diff (no private packet or credentials); no access-control or public projection bypass was observed in that scope. Corrections address unsupported known clocks, recent revision selection, explicit conflict statements and override source order, fixed identity/round, isolated panel failures, default-off fixture mode, direct-insert attribution and freshness tests, and private output mode. Fresh CI required on corrected SHA; this is not independent content approval or a production security certification.
+
+## Internal v0.12.0 candidate (2026-12-27 EAT)
+
+Baseline: v0.11.0 [CI 51871857467](https://github.com/Abdu-Pro/eger_platform/actions/runs/51871857467), exact public SHA 8eef158532330fa1edf31102dbdcf205223ecc19. Claude Opus 5.6 read-only audit of a bounded public snapshot flagged revision ordering/latest visibility; whole-stream authorship separation; role and session revocation; immutable per-claim attestations and digest; conflict/historical/relative clock mapping limits; reserved legacy identities; fixture-only gating; concurrency test coverage. New code addresses these for the synthetic pilot slice. Real draft records stay private and cannot be reviewed or published. Prior-instance public catalog roles remain synthetic; existing legacy provider authority races are a future production gate, not claimed fully solved.
+
+Candidate evidence: 35 SQL tests (29 baseline plus six pilot tests), 18 domain tests, lint/types/build; exact-SHA CI required for actual provider, concurrent review/rehearsal and deliberate lock/offboarding evidence. No approval of real college content, deployment, release tag or student identity. No dependency version change. Next: controlled validation and reviewed content mapping/learning pathways with independent approvals and production gates.

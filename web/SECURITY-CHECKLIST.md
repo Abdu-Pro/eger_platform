@@ -60,3 +60,14 @@ Rechecked [PostgreSQL row locking](https://www.postgresql.org/docs/current/sql-s
 ## Comprehensive catalog evidence review (2026-12-25 EAT)
 
 Reviewed [PostgreSQL constraint guidance](https://www.postgresql.org/docs/current/ddl-constraints.html), [date/time semantics](https://www.postgresql.org/docs/current/datatype-datetime.htm), [Supabase database functions](https://supabase.com/docs/guides/database/functions), [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), and [Next advisories](https://github.com/vercel/next.js/security/advisories). Dependencies unchanged; audit exact lockfile. Typed fact validation is a bounded private SECURITY INVOKER helper with empty search path, exact keys, typed text/amount/policy fields, dates and URL allowlist. Explicit grant for authenticated insert constraints; no new public write grants. The existing distinct staff roles and locked transaction gate require fresh facts before publication. HTML form checks exact keys, duplicate/size limits, and value/source/date completeness; DB validates independently. No external source fetching or navigation; React encodes all values. Invalid/repeated DST wall-clock times are rejected, unknown clocks are not guessed, time conversion is independently tested. No real data, no production assertion.
+
+## 0.12 pilot-specific gates
+
+- [x] Public-code-only independent static review with Claude Opus; no private records or production credentials.
+- [x] Synthetic-only decision paths fail closed for real institution IDs, fixture disabled, current role/session mismatch, authored history, stale/latest revision, malformed/missing attestations, and missing/returned review. No legacy publishing bridge.
+- [x] Immutable review and rehearsal records with source claim digest and explicit unresolved dispositions. No actual official data approval or public mapping.
+- [ ] Confirm exact pushed SHA isolated CI, lock contention/revocation ordering and signed-out direct RPC behavior.
+- [ ] Legacy fixture authority/session in-flight behavior requires separate production hardening; production review and operator recovery controls remain open.
+- [ ] Human independent validation of real source claims, user usability, real staff policy and production readiness.
+
+Sources: Supabase [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [functions](https://supabase.com/docs/guides/database/functions), [sessions](https://supabase.com/docs/guides/auth/sessions); [Next.js advisories](https://github.com/vercel/next.js/security/advisories). Locked dependency versions unchanged; audit in CI.

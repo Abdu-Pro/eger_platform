@@ -2,20 +2,20 @@
 
 These versions track the internal preview. No GitHub release or tag accompanies this milestone.
 
-## 0.9.0 — comprehensive reviewed catalog evidence
+## 0.9.0 â€” comprehensive reviewed catalog evidence
 
 - Added a bounded structured fact vocabulary for US annual tuition, living, fees and travel costs; international first-year aid routes, eligibility, distinct coverage, SAT and English requirements. Every known field has a fictional source and individual checked date. Unknown and stale information stays explicit.
 - Separate admission/aid date and closing-clock evidence supports allowlisted IANA US timezones, rejects ambiguous/nonexistent DST clocks, and displays the corresponding Ethiopian date/time. Date-only evidence stays date-only.
 - Staff review shows each proposed fact. Corrections replace the entire evidence set intentionally, with legacy partial corrections blocked for comprehensive records; withdrawal clears all active facts. Existing student targets/tasks remain intact. Connected comparison and funding screens display source-backed costs and coverage.
 - No real student data, verified real colleges or release deployment. Test-prep resources and real source validation remain future work.
 
-## 0.8.1 — reviewed catalog corrections and withdrawal
+## 0.8.1 â€” reviewed catalog corrections and withdrawal
 
 - A corrected record requires independent editor, reviewer and publisher, the exact current base revision, and fresh source/cycle checks. Competing older revisions cannot overwrite a more recent publication.
 - Withdrawal preserves the college/cycle identity and private plans, removes active dates and public discovery/profile visibility, and blocks new saves at the database boundary. An explicit warning remains in existing plans.
 - Immutable internal publication snapshots and editorial events preserve previous evidence; direct public writes and history changes are denied. Real data, reactivation, comprehensive fact coverage, exact timezone deadlines and production remain future gates.
 
-## 0.8.0 — connected catalog, first fact slice
+## 0.8.0 â€” connected catalog, first fact slice
 
 - Connected the isolated public directory, profiles, comparison, funding listing and student planner to the same published catalog. Disconnected Studio remains an explicitly fictional preview.
 - Staff may submit separate admission and aid date-only facts, each with a fictional source URL and shared review date/cycle. Independent review and publication precede visibility. Missing data stays unknown; records older than 90 days are stale, and new private saves of stale records are denied.
@@ -53,9 +53,16 @@ These versions track the internal preview. No GitHub release or tag accompanies 
 - Introduced the Studio 04.4 web foundation, themes, Discover, Explore, Compare and the saved shortlist.
 - Added fictional college profiles, funding breakdowns and evidence states.
 
-## 0.11.0 — candidate
+## 0.11.0 â€” candidate
 
 - Private, immutable source staging and exact institution-specific URL host validation. No automatic source retrieval or publication bridge.
 - Rich deadline semantics (applicant-local, relative, conflict, explicit override) and separate current/historical cost years in a staff-only review panel.
 - Local private research adapter uses the same migration constraints; synthetic CI checks permission boundaries and ensures no public projection.
 - v0.10.0 was a private research milestone with no source-code release.
+
+## 0.12.0 - private editorial review rehearsal candidate
+
+- Review is bound to the exact latest immutable revision and all underlying source claim kinds, with recorded reviewer, timestamp, reason, source semantics and unresolved verdicts. Return requires a new revision.
+- Lock stream head, current provider session and current role before a decision; deny prior authors across the same history. A different publisher can create only a private synthetic rehearsal receipt, never a public catalog row. Fixture gate defaults off; actual college drafts have no approval path.
+- Preserve the meaning of date-only, historical, relative, applicant-local, conflict and unknown facts. Rehearsal disposition is a candidate/withheld report, not a publication. Prevent reserved pilot identifiers entering the legacy catalog route.
+- No deployment; exact-SHA CI and local tests required before marking verified. Real source review, approved promotion mapping, production security, student validation and public release remain separate gates.
