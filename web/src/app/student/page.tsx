@@ -55,7 +55,7 @@ export default async function Page({
       >
         <Exit />
       </Head>
-      <a className="button secondary" href="/student/privacy">Privacy &amp; data</a>
+      <a className="button primary" href="/student/tests">My exam plans</a>{" "}<a className="button secondary" href="/student/privacy">Privacy &amp; data</a>
       {who.label === "c" && (
         <a className="button secondary" href="/account">
           Account security

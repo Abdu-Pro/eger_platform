@@ -193,11 +193,54 @@ try {
   check("B reopens task", await text(b, "0 of 6 tasks"));
   await a.reload();
   check("B writes isolated", await text(a, "1 of 6 tasks"));
+  const examUrl=base+"/api/exams";
+  const example={exam:"sat",target:"2027-03-06",minutes:"180",step:"verify",due:"2027-01-02",done:"no"};
+  const examPost=(page,form,origin=base)=>page.request.post(examUrl,{form,headers:{origin},maxRedirects:0});
+  check("exam CSRF rejected",(await examPost(a,example,"https://other.invalid")).status()===403);
+  for(const change of [{exam:"invalid"},{minutes:"601"},{due:"2027-02-31"},{step:"free text"},{owner_id:"fake"},{target:"2024-01-01"},{done:"1"}]){
+    check("strict exam "+Object.keys(change)[0],(await examPost(a,{...example,...change})).status()===400);
+  }
+  check("duplicate exam keys denied",(await a.request.post(examUrl,{data:new URLSearchParams(example).toString()+"&exam=det",headers:{origin:base,"content-type":"application/x-www-form-urlencoded"},maxRedirects:0})).status()===400);
+  await a.goto(base+"/tests");
+  const hypothetical=a.locator("article").filter({hasText:"Pine Junction University"}).first();
+  const details=await hypothetical.innerText();
+  check("Pine aid, deadlines and optional policy",/may apply/.test(details)&&details.includes("2027-01-05")&&details.includes("2027-01-15")&&details.includes("Test optional")&&details.includes("Unknown"));
+  check("Harbor policy differs",(await a.locator("article").filter({hasText:"Harbor College"}).first().innerText()).includes("Required"));
+  await a.getByRole("link",{name:"Plan SAT preparation",exact:true}).click();
+  await a.getByRole("link",{name:"Open private SAT plan",exact:true}).click();
+  await a.getByLabel("Personal test target").fill(example.target);
+  await a.getByLabel("Action date").fill(example.due);
+  await click(a,"Save SAT plan");
+  check("authenticated exam saved",await text(a,"Exam plan saved."));
+  await a.getByRole("combobox",{name:"Progress",exact:true}).selectOption("yes");
+  await click(a,"Save SAT plan");
+  const examPage=await a.reload();
+  check("exam page private after reload",examPage.headers()["cache-control"].includes("no-store")&&await a.getByRole("combobox",{name:"Progress",exact:true}).inputValue()==="yes"&&await a.getByLabel("Action date").inputValue()===example.due);
+  const examRest="http://127.0.0.1:54321/rest/v1/eger_exam_plans";
+  const bCookie=(await b.context().cookies()).find(c=>c.name==="eger-test");
+  const aHeaders={apikey:key,Authorization:"Bearer "+ck.value};
+  const bHeaders={apikey:key,Authorization:"Bearer "+bCookie.value,Prefer:"return=representation"};
+  const own=await a.request.get(examRest,{headers:aHeaders});
+  const rows=await own.json();
+  check("single shared SAT plan",own.ok()&&rows.length===1&&rows[0].done);
+  check("guest has no plan access",[401,403].includes((await a.request.get(examRest,{headers:{apikey:key}})).status()));
+  const other=await b.request.get(examRest,{headers:bHeaders});
+  check("B no A exam data",other.ok()&&(await other.json()).length===0);
+  const wrong=examRest+"?owner_id=eq."+rows[0].owner_id;
+  const patch=await b.request.patch(wrong,{headers:bHeaders,data:{minutes:1}});
+  check("B cannot write A plan",patch.ok()&&(await patch.json()).length===0);
+  check("B cannot forge A ownership",[400,401,403].includes((await b.request.post(examRest,{headers:bHeaders,data:{...rows[0],exam:"det"}})).status()));
+  check("B separate exam save",(await examPost(b,{...example,exam:"det"})).headers().location?.endsWith("state=saved"));
+  check("B remove exam",(await examPost(b,{exam:"det",remove:"confirmed"})).headers().location?.endsWith("state=removed"));
+  await a.goto(base+"/student");
+  check("exam progress independent of college checklist",await text(a,"1 of 6 tasks"));
   const privacy = base + "/api/privacy";
   const privacyPost = (page, form, origin = base) => page.request.post(privacy,{headers:{origin},form,maxRedirects:0});
   const exportA = await privacyPost(a,{action:"export"});
   const exportB = await privacyPost(b,{action:"export"});
   check("export uses private attachment and no-store", exportA.ok() && exportA.headers()["content-disposition"].includes("attachment") && exportA.headers()["cache-control"].includes("no-store"));
+  const ownExams=(await exportA.json()).exam_plans;
+  check("export own exam only",ownExams.length===1&&ownExams[0].done&&!('owner_id' in ownExams[0])&&!(await exportB.json()).exam_plans.length);
   const xa=(await exportA.json()).applications, xb=(await exportB.json()).applications;
   check("A export contains only own personal target", xa.find((r)=>r.college==="northfield").admission_target==="2027-01-10" && xb.find((r)=>r.college==="northfield").admission_target===null);
   check("export rejects forged owner", (await privacyPost(b,{action:"export",owner_id:"someone-else"})).status()===400);
@@ -216,6 +259,9 @@ try {
       (await a.request.get(api)).status() === 401,
   );
   await a.goto(base + "/student");
+  check("signed out exam mutation denied",(await examPost(a,example)).status()===401);
+  const revokedExam=await a.request.get(examRest,{headers:aHeaders});
+  check("revoked token cannot read exam rows",[401,403].includes(revokedExam.status())||(revokedExam.ok()&&(await revokedExam.json()).length===0));
   check("protected route after logout", await text(a, "Sign in to your plan"));
   await click(a, "Sign in as Student A");
   check(
@@ -244,6 +290,8 @@ try {
   check("invalid identity never loads preview", await text(b, "Sign in again"));
   check("same origin and no browser errors", !unsafe);
   stage = "wait for short test token expiry";
+  await a.goto(base+"/student/tests?exam=sat");
+  check("exam survives fresh session",await a.getByRole("combobox",{name:"Progress",exact:true}).inputValue()==="yes");
   const fresh = (await a.context().cookies()).find(
     (c) => c.name === "eger-test",
   );
@@ -262,6 +310,7 @@ try {
     "provider rejects expired access token",
     (await a.request.get(api)).status() === 401,
   );
+  check("expired token cannot save exam",(await examPost(a,example)).status()===401);
   console.log("PASS:", count, "isolated application checks");
 } catch {
   console.error(

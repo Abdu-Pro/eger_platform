@@ -228,8 +228,11 @@ try {
   await go("/student/privacy");
   check("privacy settings available",await has("Privacy & data"));
   check("privacy page no-store",(await p.request.get(base+"/student/privacy")).headers()["cache-control"].includes("no-store"));
+  const exam=await p.request.post(base+"/api/exams",{headers:{origin:base},form:{exam:"ielts",target:"",minutes:"60",step:"device",due:"2027-01-04",done:"no"},maxRedirects:0});
+  check("C owns an exam plan before deletion",exam.headers().location?.endsWith("state=saved"));
   const downloaded=await submitPrivacy({action:"export"});
   const records=(await downloaded.json()).applications;
+  check("C export includes only own IELTS plan",(await downloaded.json()).exam_plans.map(x=>x.exam).join()==="ielts");
   check("export includes older and current cycles",downloaded.ok() && records.some(r=>r.cycle==="Fall 2026"&&r.tasks.some(t=>t.task==="english"&&t.done)) && records.some(r=>r.cycle==="Fall 2027"&&r.college==="harbor"));
   check("export does not include another student or credentials",records.length===2 && records.every(r=>r.college==="harbor" && !("owner_id" in r)));
   const privacyText=await p.locator("body").innerText();

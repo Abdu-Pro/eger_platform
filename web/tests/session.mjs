@@ -58,3 +58,9 @@ test("default preview cannot create a staff session", async () => {
   assert.match(r.headers.get("cache-control"), /no-store/);
   assert.equal(r.headers.has("set-cookie"), false);
 });
+
+test("exam writes unavailable in default preview",async()=>{
+ const res=await fetch("http://127.0.0.1:3314/api/exams",{method:"POST",body:new URLSearchParams({exam:"sat"})});
+ assert.equal(res.status,503);
+ assert.match(res.headers.get("cache-control"),/no-store/);
+});
