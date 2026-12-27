@@ -10,11 +10,11 @@ type ExportRecord = {
   funding_target: string | null;
   tasks: { track: string; task: string; done: boolean }[];
 };
-export type StudentExport = { schema_version: 1; applications: ExportRecord[] };
+export type StudentExport = { schema_version: 1; exam_plans: import("@/domain/exams").ExamPlan[]; applications: ExportRecord[] };
 
 export async function exportData(who: Identity): Promise<StudentExport> {
   const { data, error } = await who.db.rpc("eger_student_export");
-  if (error || data?.schema_version !== 1 || !Array.isArray(data.applications))
+  if (error || data?.schema_version !== 1 || !Array.isArray(data.exam_plans) || !Array.isArray(data.applications))
     throw Error("Export unavailable");
   return data;
 }

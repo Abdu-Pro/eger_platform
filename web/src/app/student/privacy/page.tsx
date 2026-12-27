@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
       {state === "limit" && <p role="alert" className="notice">Too many attempts. Wait one minute.</p>}
       <div className="plan-grid">
         <Panel title="Download your saved data">
-          <p>Export all saved college cycles, personal dates and checklist progress as a JSON file. No credentials or other students&apos; records.</p>
+          <p>Export all saved college cycles, personal dates, exam plans and checklist progress as a JSON file. No credentials or other students&apos; records.</p>
           <form method="post" action="/api/privacy">
             <button className="button primary" name="action" value="export">Download my data</button>
           </form>

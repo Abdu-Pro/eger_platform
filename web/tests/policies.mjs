@@ -633,7 +633,7 @@ test("private export includes all own cycles but no other identity", async () =>
   await request(d, "insert into public.eger_applications(college,cycle,admission_target) values ('northfield','Fall 2027','2027-02-02')");
   await request(c, "insert into public.eger_tasks(college,cycle,track,task,done) values ('northfield','Fall 2026','admission','english',true)");
   const [row] = await request(c, "select public.eger_student_export() as data");
-  assert.deepEqual(row.data,{schema_version:1,applications:[
+  assert.deepEqual(row.data,{schema_version:1,exam_plans:null,applications:[
     {college:"northfield",cycle:"Fall 2026",admission_target:"2026-01-01",funding_target:null,tasks:[{track:"admission",task:"english",done:true}]},
     {college:"northfield",cycle:"Fall 2027",admission_target:"2027-01-10",funding_target:null,tasks:[]}
   ]});
@@ -664,4 +664,48 @@ test("isolated deletion requires explicit confirmation, same live session and re
   const gone = await db.query("select id from auth.sessions where user_id=$1",[c]);
   assert.equal(gone.rows.length,0);
   await deny(remove(c,yes,claims));
+});
+
+test("shared exam plans enforce identity, live sessions, bounds, export and cascade",async()=>{
+ const u=uid(901),v=uid(902),sid=uid(903),second=uid(904);
+ await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'eger-qa-a-0123456789@example.invalid',now()),($2,'eger-qa-b-0123456789@example.invalid',now())",[u,v]);
+ await db.query("insert into auth.sessions(id,user_id) values ($1,$2),($3,$4)",[sid,u,second,v]);
+ await db.exec("insert into eger_private.pilot_fixture_enabled values(true) on conflict do nothing");
+ const run=(sql,id=u,session_id=sid)=>request(id,sql,[],"aal1",{is_anonymous:false,session_id});
+ const save="select eger_save_exam('sat',null,180,'verify','2027-01-05',false)";
+ const read="select exam,minutes from eger_exam_plans";
+ await deny(request(null,read));await deny(run(save,u,second));await deny(run(save,editor,sid));
+ await run(save); await run(save.replace("180","90"));
+ assert.deepEqual(await run(read),[{exam:"sat",minutes:90}]);
+ assert.deepEqual(await run(read,v,second),[]);
+ assert.deepEqual(await run("delete from eger_exam_plans returning exam",v,second),[]);
+ await deny(run("update eger_exam_plans set owner_id=auth.uid()"));
+ for(const q of [save.replace("180","601"),save.replace("sat","mock"),save.replace("verify","free text"),save.replace("2027","2036")])await deny(run(q),"23514");
+ const [snapshot]=await run("select eger_student_export() as data");
+ assert.equal(snapshot.data.exam_plans.length,1);
+ await db.exec("delete from eger_private.pilot_fixture_enabled");
+ assert.equal((await run("select eger_student_export() as data"))[0].data.exam_plans,null);
+ await db.exec("insert into eger_private.pilot_fixture_enabled values(true)");
+ assert.ok(!("owner_id" in snapshot.data.exam_plans[0]));
+ await db.query("insert into eger_private.staff values ($1,'editor')",[u]);
+ assert.deepEqual(await run(read),[]);
+ await db.query("delete from eger_private.staff where actor=$1",[u]);
+ await db.query("delete from auth.sessions where id=$1",[sid]);
+ assert.deepEqual(await run(read),[]);await deny(run(save));
+ await db.query("delete from auth.users where id in ($1,$2)",[u,v]);
+ assert.deepEqual((await db.query(read)).rows,[]);
+});
+
+test("CLI catalog seeds pass real evidence constraints in a rolled back transaction",async()=>{
+ const script=readFileSync("tests/ci-supabase.sh","utf8");
+ const seeds=[...script.matchAll(/db query "(insert into public\.eger_catalog [^"]+|update public\.eger_catalog [^"]+)"/g)].map(m=>m[1]);
+ assert.equal(seeds.length,5);
+ await db.exec("begin");
+ try {
+ for(const sql of seeds)await db.query(sql);
+ const {rows}=await db.query("select college,facts from eger_catalog where college in ('pine-junction','harbor') and cycle='Fall 2027' order by college");
+ assert.equal(rows[0].facts.sat.value,"required");
+ assert.equal(rows[1].facts.aid_eligibility.value,"may-apply");
+ }finally{await db.exec("rollback")}
+ assert.deepEqual((await db.query("select college from eger_catalog where college='pine-junction'")).rows,[]);
 });
