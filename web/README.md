@@ -66,3 +66,8 @@ Follow the [development security gate](SECURITY-CHECKLIST.md) for code and depen
 ## Isolated editorial desk
 
 Open staff content in the isolated CI app, then choose **Open isolated staff desk**. A synthetic role requires its pre-enrolled authenticator. The editor submits fictional evidence, a reviewer approves it, and an independent publisher completes the test projection. The default preview keeps access disabled. See BACKEND.md and CHECKPOINT.md for authorization boundaries, verified checks and remaining production gates.
+## Test planning preview (0.13.0)
+
+Open /tests from the preview bar. Compare fictional college rules, then try /tests/sat or /tests/english. Change a target and weekly minutes to preview an Ethiopian calendar-day schedule (Gregorian dates, East Africa Time). Print locally if useful. Guest edits do not transfer to private plans. Recheck the linked provider rules, costs and dates before making decisions.
+
+Only the disposable synthetic pilot supports /student/tests. Open a private plan from a guide or the student desk. Save one plan per exam across colleges, update completion or confirm removal. College checklists are separate. No scores, credentials or notes belong in the planner.

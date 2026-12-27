@@ -71,3 +71,9 @@ Reviewed [PostgreSQL constraint guidance](https://www.postgresql.org/docs/curren
 - [ ] Human independent validation of real source claims, user usability, real staff policy and production readiness.
 
 Sources: Supabase [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [functions](https://supabase.com/docs/guides/database/functions), [sessions](https://supabase.com/docs/guides/auth/sessions); [Next.js advisories](https://github.com/vercel/next.js/security/advisories). Locked dependency versions unchanged; audit in CI.
+
+## Exam plans | 2026-12-27
+
+Rechecked npm audit (zero known findings, unchanged dependencies) and GitHub maintainer advisories for Next.js, React, Supabase Auth and JS, TypeScript, Playwright and PGlite. Compared Next 16.5.3 and React 19.3.1 to published affected versions. Keep the Auth image floor of 2.200.0 and recheck each run. Repeat before promotion. Audit coverage does not establish production security.
+
+Review against https://supabase.com/docs/guides/database/postgres/row-level-security and https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html. Check exact Origin, bounded unique fields, fixed redirects, no-store, session and fixture checks, owner RLS and restricted column grants. Test direct API isolation, staff exclusion, revoked sessions, export failure when access is disabled and deletion cascade. Never infer test acceptance or receipt from a plan.

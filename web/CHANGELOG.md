@@ -66,3 +66,8 @@ These versions track the internal preview. No GitHub release or tag accompanies 
 - Lock stream head, current provider session and current role before a decision; deny prior authors across the same history. A different publisher can create only a private synthetic rehearsal receipt, never a public catalog row. Fixture gate defaults off; actual college drafts have no approval path.
 - Preserve the meaning of date-only, historical, relative, applicant-local, conflict and unknown facts. Rehearsal disposition is a candidate/withheld report, not a publication. Prevent reserved pilot identifiers entering the legacy catalog route.
 - No deployment; exact-SHA CI and local tests required before marking verified. Real source review, approved promotion mapping, production security, student validation and public release remain separate gates.
+
+## 0.13.0 - exam planning pilot
+
+- Compare fictional test policies, follow dated official resources and preview a bounded weekly schedule for SAT, TOEFL iBT, IELTS Academic or DET.
+- Keep one owner-scoped plan per exam in the isolated pilot. Include it in account export and deletion. Preserve separate college verification tasks.
