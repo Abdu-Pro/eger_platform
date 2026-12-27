@@ -105,7 +105,7 @@ export function Workspace({ children, connected = false }: { children: React.Rea
         {children}
       </main>
       <p className="bottom-note">
-        {path === "/account" || path === "/student" || path === "/sign-in" || path === "/staff/workspace" || path === "/student/privacy" ? (
+        {path === "/account" || path === "/student" || path === "/sign-in" || path === "/staff/workspace" || path === "/student/tests" || path === "/student/privacy" ? (
           "Fictional accounts only in isolated tests. No submissions."
         ) : (
           <>
@@ -132,7 +132,7 @@ export function Workspace({ children, connected = false }: { children: React.Rea
       <div className="preview">
         <strong>STUDIO / 04.4</strong> {connected ? "Isolated fictional catalog" : "Fictional preview · local only"}{" "}
         <Link href="/">Discover</Link>
-        <Link href="/sign-in">Account</Link>
+        <Link href="/tests">Tests</Link> <Link href="/sign-in">Account</Link>
         <Link href="/staff/content">Staff preview</Link>
       </div>
       {student ? (

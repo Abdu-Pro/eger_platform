@@ -12,6 +12,7 @@ const routes = [
   "/app/colleges",
   "/app/applications/northfield",
   "/admissions",
+  "/tests", "/tests/english?exam=ielts", "/tests/english?exam=det", "/colleges/pine-junction", "/student/tests",
   "/tests/sat",
   "/tests/english",
   "/sign-in",
@@ -19,7 +20,7 @@ const routes = [
   "/staff/content",
   "/staff/content/meadow",
 ];
-assert.equal(routes.length, 14);
+assert.equal(routes.length, 19);
 fs.mkdirSync("test-results", { recursive: true });
 let checked = 0;
 const errors = [];
@@ -146,7 +147,7 @@ try {
       await click("Browse scholarships");
       const cards = page.locator(".funding-card");
       await cards.first().waitFor();
-      assert.equal(await cards.count(), 4);
+      assert.equal(await cards.count(), 5);
       const harbor = page.getByRole("article", {
         name: "Harbor College funding",
       });
@@ -285,6 +286,31 @@ try {
       assert.equal(await boxes.count(), 4);
       await check();
 
+      await page.goto(base + "/tests");
+      await page.getByText("Pine Junction University",{exact:true}).first().waitFor();
+      const pine=page.locator("article").filter({hasText:"Pine Junction University"}).first();
+      assert.match(await pine.innerText(),/may apply/);
+      assert.match(await pine.innerText(),/Unknown/);
+      await click("Plan SAT preparation");
+      await page.getByLabel("Personal test target").fill("2030-06-01");
+      await page.getByLabel("Minutes per week").fill("180");
+      await page.getByText("Skill work · 45 min",{exact:true}).first().waitFor();
+      await page.getByRole("combobox",{name:"Next action",exact:true}).focus();
+      await page.keyboard.press("ArrowDown");
+      assert.equal(await page.getByRole("combobox",{name:"Next action",exact:true}).inputValue(),"device");
+      await page.reload();
+      assert.equal(await page.getByLabel("Personal test target").inputValue(),"");
+      await page.goto(base+"/tests/english?exam=det");
+      await page.getByText("Free readiness practice",{exact:false}).first().waitFor();
+      await check();
+      if([390,1440].includes(width)){
+        for(const [file,route] of [["decide","/tests"],["schedule","/tests/sat"],["english","/tests/english?exam=ielts"]]){
+          await page.goto(base+route);
+          await page.waitForSelector('body[data-theme="'+(theme==="dark"?"onyx":"light")+'"]');
+          await page.evaluate(()=>document.fonts.ready);
+          await page.screenshot({path:"test-results/"+file+"-"+width+"-"+theme+".png",fullPage:width===1440});
+        }
+      }
       console.log(width, theme, checked, errors.slice(0, 4));
     }
     await page.close();

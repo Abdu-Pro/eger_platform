@@ -1,9 +1,9 @@
-import { Preview } from "@/components/ui";
-export default function Page() {
-  return (
-    <Preview
-      title="English proficiency"
-      copy="Check accepted tests, minimum scores and waiver conditions directly with each college."
-    />
-  );
+import { Guide } from "@/features/exams/guide";
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ exam?: string }>;
+}) {
+  const { exam } = await searchParams;
+  return <Guide exam={exam === "ielts" || exam === "det" ? exam : "toefl"} />;
 }

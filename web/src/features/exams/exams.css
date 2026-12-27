@@ -1,0 +1,121 @@
+.exams {
+  overflow-wrap: anywhere;
+}
+.exams :is(section, article) {
+  min-width: 0;
+  margin: 0 0 22px;
+}
+.exams h2,
+.exams h3 {
+  line-height: 1.3;
+  margin: 0 0 10px;
+}
+.exams p {
+  max-width: 74ch;
+}
+.exam-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+.exam-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 22px;
+}
+.exams a:not(.button) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  display: inline-block;
+  padding: 7px 0;
+}
+.exams a.button,
+.exams button {
+  white-space: normal;
+  min-height: 44px;
+  max-width: 100%;
+  text-align: center;
+}
+.exam-grid article,
+.exam-path {
+  background: var(--white);
+  border: 1px solid var(--line);
+  padding: clamp(15px, 2vw, 26px);
+  border-radius: 10px;
+}
+.exams .notice {
+  margin: 16px 0;
+  padding: 16px;
+  border-left: 4px solid var(--focus);
+  background: var(--soft);
+  color: var(--ink);
+}
+.exam-block {
+  display: inline-block;
+  padding: 6px 10px;
+  margin: 4px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.exams label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+}
+.exams :is(input, select) {
+  appearance: auto;
+  min-width: 0;
+  width: 100%;
+  min-height: 46px;
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  padding: 8px;
+  font: inherit;
+  font-size: 16px;
+}
+.exams :is(input, select, button, a, summary):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.exams summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-weight: bold;
+}
+.exams li {
+  margin-bottom: 8px;
+}
+.exams dt {
+  font-weight: bold;
+  margin-top: 10px;
+}
+.exams dd {
+  margin: 0;
+}
+.exams .kicker {
+  margin-bottom: 10px;
+}
+@media print {
+  body:has(.exams)
+    :is(header, nav, .preview, .bottom-note, .exam-links, .skip, .rail) {
+    display: none !important;
+  }
+  .exams,
+  .exams * {
+    background: white !important;
+    color: black !important;
+  }
+  .exams article,
+  .exam-editor {
+    break-inside: avoid;
+  }
+  .exams a[href^="https"]::after {
+    content: " (" attr(href) ")";
+  }
+}
