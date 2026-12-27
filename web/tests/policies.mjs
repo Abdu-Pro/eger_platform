@@ -468,6 +468,144 @@ test("pilot latest revisions cannot be hidden by historical volume",async()=>{
   const conflict=pilotFixture("conflict",8);delete conflict.source_claims[1].positions;
   await deny(pilotSubmit(editor,conflict),"23514");
 });
+// v0.12: isolated private approval and promotion receipts. The harness
+// supplies real session-row identifiers only in its mock Auth schema.
+const pilotActors=[editor,reviewer,publisher,other];
+const pilotSessions=new Map(pilotActors.map((id,i)=>[id,uid(300+i)]));
+for(const [actor,session] of pilotSessions) await db.query("insert into auth.sessions(id,user_id) values($1,$2)",[session,actor]);
+const checksFor = draft => Object.fromEntries(draft.claims.map(c=>[c.key,{kind:c.kind,verdict:["unknown","conflict"].includes(c.kind)?"unresolved":"supported_as_stated"}]));
+const reviewPilot=(actor,id,action,checks={},cycle=false,reason="Independent QA source review",aal="aal2",sid=pilotSessions.get(actor))=>request(actor,
+  "select public.eger_staff_pilot_review($1,$2,$3,$4,$5)",[id,action,JSON.stringify(checks),cycle,reason],aal,{session_id:sid});
+const rehearsePilot=(actor,id,confirmation="PRIVATE QA ONLY",reason="Independent QA rehearsal",aal="aal2",sid=pilotSessions.get(actor))=>request(actor,
+  "select public.eger_staff_pilot_rehearse($1,$2,$3)",[id,confirmation,reason],aal,{session_id:sid});
+const latestPilot=async(actor=reviewer)=>(await pilotQueue(actor)).find(d=>d.college==="qa-pilot"&&d.latest);
+const publicState=()=>request(null,"select to_jsonb(c) row from eger_catalog c order by college,cycle");
+test("pilot stream head is global and revision insertion is monotonic",async()=>{
+ const previous=await latestPilot();
+ assert.equal(previous.revision,7);
+ await deny(pilotSubmit(editor,pilotFixture("relative_offer",999)),"23505");
+ await deny(pilotSubmit(editor,pilotFixture("relative_offer",6)),"23505");
+ await pilotSubmit(other,pilotFixture("conflict",8));
+ const visible=await pilotQueue(editor);
+ assert.equal(visible.find(d=>d.revision===7).latest,false);
+ assert.equal(visible.some(d=>d.revision===8),false);
+ assert.equal((await latestPilot()).revision,8);
+ await deny(reviewPilot(reviewer,previous.id,"approve",checksFor(previous),true),"23505");
+});
+test("pilot review rejects wrong actors, full-history self-review and invalid session",async()=>{
+ const d=await latestPilot(), checks=checksFor(d);
+ await deny(reviewPilot(null,d.id,"approve",checks,true));
+ await deny(reviewPilot(alice,d.id,"approve",checks,true));
+ await deny(reviewPilot(publisher,d.id,"approve",checks,true));
+ await deny(reviewPilot(reviewer,d.id,"approve",checks,true,"Reason","aal1"));
+ await deny(reviewPilot(reviewer,d.id,"approve",checks,true,"Reason","aal2",uid(999)));
+ await deny(reviewPilot(reviewer,d.id,"approve",checks,true,"Reason","aal2",pilotSessions.get(editor)));
+ await db.query("update eger_private.staff set duty='reviewer' where actor=$1",[editor]);
+ await deny(reviewPilot(editor,d.id,"approve",checks,true));
+ await db.query("update eger_private.staff set duty='editor' where actor=$1",[editor]);
+ await db.query("update eger_private.staff set duty='reviewer' where actor=$1",[other]);
+ await deny(reviewPilot(other,d.id,"approve",checks,true));
+ await db.query("update eger_private.staff set duty='editor' where actor=$1",[other]);
+ await deny(request(reviewer,"insert into eger_private.pilot_reviews(draft,actor,decision,claim_checks,cycle_checked,reason) values($1,$2,'approve','{}',true,'Direct')",[d.id,reviewer]));
+ await deny(rehearsePilot(publisher,d.id));
+});
+test("pilot exact attestation and returned draft require new revision",async()=>{
+ const d=await latestPilot(), checks=checksFor(d);
+ for(const bad of [{...checks,aid:{kind:"conflict",verdict:"supported_as_stated"}},{...checks,extra:checks.aid},Object.fromEntries(Object.entries(checks).filter(([k])=>k!=="sat"))])
+   await deny(reviewPilot(reviewer,d.id,"approve",bad,true),"23514");
+ await deny(reviewPilot(reviewer,d.id,"approve",checks,false),"23514");
+ await deny(reviewPilot(reviewer,d.id,"approve",checks,true,"\n\n\n"),"23514");
+ await deny(reviewPilot(reviewer,d.id,"return",{},false,"  "),"23514");
+ await deny(reviewPilot(reviewer,d.id,"return",checks,true),"23514");
+ assert.equal((await latestPilot()).state,"pending");
+ await reviewPilot(reviewer,d.id,"return",{},false,"Conflicting instructions require correction");
+ assert.equal((await latestPilot()).state,"return");
+ await deny(reviewPilot(reviewer,d.id,"approve",checks,true),"23505");
+ await deny(rehearsePilot(publisher,d.id));
+ const f=pilotFixture("conflict",9);
+ f.source_claims[8]={...f.source_claims[8],kind:"conflict",sources:["https://qa.invalid/cost-a","https://qa.invalid/cost-b"],positions:["One synthetic cost estimate","Another synthetic estimate"]};
+ delete f.source_claims[8].year;delete f.source_claims[8].amount;
+ await pilotSubmit(editor,f);
+ assert.equal((await latestPilot()).claims.find(c=>c.key==="tuition").kind,"conflict");
+});
+test("pilot approval and independent private rehearsal preserve uncertain claims and public contents",async()=>{
+ const before=await publicState(), historyBefore=await db.query("select * from eger_private.catalog_revisions order by college,cycle,version");
+ const d=await latestPilot(), checks=checksFor(d);
+ await reviewPilot(reviewer,d.id,"approve",checks,true);
+ assert.equal((await latestPilot()).state,"approve");
+ assert.deepEqual((await latestPilot()).claim_checks,checks);
+ await deny(reviewPilot(reviewer,d.id,"approve",checks,true),"23505");
+ await deny(rehearsePilot(publisher,d.id,"PUBLISH"));
+ await db.query("update eger_private.staff set duty='publisher' where actor=$1",[reviewer]);
+ await deny(rehearsePilot(reviewer,d.id));
+ await db.query("update eger_private.staff set duty='reviewer' where actor=$1",[reviewer]);
+ await db.query("update eger_private.staff set duty='publisher' where actor=$1",[other]);
+ await deny(rehearsePilot(other,d.id)); // prior draft author, even though role changed.
+ await db.query("update eger_private.staff set duty='editor' where actor=$1",[other]);
+ await db.query("delete from eger_private.staff where actor=$1",[reviewer]);
+ await deny(rehearsePilot(publisher,d.id));
+ await db.query("insert into eger_private.staff values($1,'reviewer')",[reviewer]);
+ await rehearsePilot(publisher,d.id);
+ const finished=await latestPilot();
+ assert.equal(finished.state,"rehearsed");
+ for(const key of ["admission","aid","tuition","food","fees","travel","sat","english"]) assert.equal(finished.dispositions[key].disposition,"withheld");
+ assert.equal(finished.dispositions.housing.disposition,"candidate_only");
+ await deny(rehearsePilot(publisher,d.id),"23505");
+ await deny(request(reviewer,"update eger_private.pilot_reviews set reason='tampered'"));
+ await deny(request(publisher,"delete from eger_private.pilot_rehearsals"));
+ await deny(db.exec("update eger_private.pilot_reviews set reason='tampered'"));
+ await deny(db.exec("delete from eger_private.pilot_drafts where college='qa-pilot'"));
+ await count(alice,"select * from eger_private.pilot_reviews",0);
+ await count(other,"select * from eger_private.pilot_reviews where draft=$1",0,[d.id]);
+ await deny(request(null,"select * from eger_private.pilot_reviews"));
+ await deny(request(null,"select * from eger_private.pilot_rehearsals"));
+ assert.deepEqual(await publicState(),before);
+ assert.deepEqual((await db.query("select * from eger_private.catalog_revisions order by college,cycle,version")).rows,historyBefore.rows);
+});
+test("pilot stale approved revision cannot rehearse and fixture gate cannot approve real identities",async()=>{
+ const f=pilotFixture("relative_offer",10);await pilotSubmit(editor,f);
+ const d=await latestPilot();await reviewPilot(reviewer,d.id,"approve",checksFor(d),true);
+ await pilotSubmit(editor,pilotFixture("override",11));
+ await deny(rehearsePilot(publisher,d.id),"23505");
+ const real=pilotFixture("relative_offer",1,"harvard");
+ real.name="Harvard University";
+ for(const c of real.source_claims){c.sources=["https://college.harvard.edu/synthetic-qa-never-publish"];c.detail="Synthetic test-only placeholder, not an official claim";}
+ const [realId]=await pilotSubmit(editor,real);
+ const realDraft=(await pilotQueue(reviewer)).find(d=>d.id===realId.id);
+ assert.equal(realDraft.can_review,false);
+ await deny(reviewPilot(reviewer,realDraft.id,"approve",checksFor(realDraft),true));
+ await deny(rehearsePilot(publisher,realDraft.id));
+ const fresh=await latestPilot();
+ await db.exec("delete from eger_private.pilot_fixture_enabled");
+ await deny(reviewPilot(reviewer,fresh.id,"approve",checksFor(fresh),true));
+ await deny(rehearsePilot(publisher,d.id));
+ await db.exec("insert into eger_private.pilot_fixture_enabled values(true)");
+ await deny(request(editor,"select public.eger_staff_submit('qa-pilot','Fall 2027','QA','https://qa.invalid/legacy','Fake legacy evidence',current_date)"),"23514");
+ await deny(request(editor,"select public.eger_staff_submit('harvard','Fall 2027','QA','https://qa.invalid/legacy','Fake legacy evidence',current_date)"),"23514");
+ for(const action of ["approve","return","publish"]) await deny(decide(action==="publish"?publisher:reviewer,fresh.id,action,true,true,"No legacy bridge"));
+ await count(null,"select * from public.eger_catalog where college in ('harvard','qa-pilot')",0);
+});
+test("pilot stale evidence and a revoked provider session fail closed",async()=>{
+ const stale=pilotFixture("relative_offer",12);
+ const day=new Date(Date.now()-91*86400000).toISOString().slice(0,10);
+ stale.source_claims.forEach(c=>c.checked_on=day);
+ // Simulate an already-imported old revision via the trusted test harness only.
+ const stored=await db.transaction(async tx=>{
+  await tx.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:editor,aal:"aal2"})]);
+  return (await tx.query("insert into eger_private.pilot_drafts(college,cycle,display_name,round,revision,claims,checked_on) values('qa-pilot','Fall 2027','Synthetic Pilot Evidence 12','RD',12,$1,$2) returning id",[JSON.stringify(stale.source_claims),day])).rows[0].id;
+ });
+ const past=await latestPilot();
+ assert.equal(past.id,stored);
+ await deny(reviewPilot(reviewer,stored,"approve",checksFor(past),true),"23514");
+ await reviewPilot(reviewer,stored,"return",{},false,"Stale evidence requires a new check");
+ await pilotSubmit(editor,pilotFixture("override",13));
+ const current=await latestPilot();
+ await db.query("delete from auth.sessions where id=$1",[pilotSessions.get(reviewer)]);
+ await deny(reviewPilot(reviewer,current.id,"approve",checksFor(current),true));
+ await db.query("insert into auth.sessions(id,user_id) values($1,$2)",[pilotSessions.get(reviewer),reviewer]);
+ assert.equal((await latestPilot()).state,"pending");
+});
+
 test("role revocation applies to existing verified claims", async () => {
   await db.query("delete from eger_private.staff where actor=$1", [publisher]);
   assert.deepEqual(
