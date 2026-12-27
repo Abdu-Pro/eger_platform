@@ -206,3 +206,40 @@ test("published comprehensive facts distinguish costs, aid route, eligibility, c
   assert.equal(withdrawn.facts[0].state,"unknown");
   assert.equal(withdrawn.coverage.Tuition.state,"unknown");
 });
+
+import {registration,receipt,parsePlan,schedule,todayEAT} from "../src/domain/exams.ts";
+test("Ethiopia registration conversions use US daylight saving and roll over",()=>{
+ assert.equal(registration("2027-02-19"),"2027-02-20 07:59 EAT");
+ assert.equal(registration("2027-04-16"),"2027-04-17 06:59 EAT");
+ assert.equal(todayEAT(new Date("2027-01-01T21:00:00Z")),"2027-01-02");
+});
+test("test release never substitutes for a college receipt rule",()=>{
+ assert.match(receipt("2027-03-19"),/unknown/);
+ assert.match(receipt("2027-03-19","2027-01-15"),/conflict/);
+ assert.match(receipt("2027-03-19","2027-04-15"),/cannot confirm/);
+});
+test("absence, impossible targets and empty budgets require verification",()=>{
+ for(const d of [null,"2026-12-31","2027-01-01","2027-02-29"])assert.deepEqual(schedule(d,180,"2027-01-01",false).sessions,[]);
+ for(const n of [0,601,1.5])assert.deepEqual(schedule("2027-02-01",n,"2027-01-01",false).sessions,[]);
+});
+test("short, medium and spaced plans conserve every minute",()=>{
+ for(const day of ["08","09","22","23"])for(let n=1;n<=600;n++)for(const verified of [true,false]){
+ const s=schedule("2027-01-"+day,n,"2027-01-01",verified);
+ assert.equal(s.sessions.reduce((sum,[,m])=>sum+m,0),n);
+ assert.match(s.note,day==="08"?/short/:day==="23"?/Space/:/baseline/);
+ }
+ assert.deepEqual(schedule("2027-02-01",180,"2027-01-01",false).sessions.map(x=>x[1]),[30,45,45,60]);
+});
+test("closed exam inputs reject identity, score, duplicate, invalid and out of range fields",()=>{
+ const valid={exam:"sat",minutes:"180",target:"",step:"verify",due:"2027-01-01",done:"no"};
+ for(const exam of ["sat","toefl","ielts","det"])assert.equal(parsePlan(new URLSearchParams({...valid,exam})).exam,exam);
+ for(const change of [{owner_id:"x"},{score:"1"},{exam:"constructor"},{minutes:"1e2"},{minutes:"601"},{target:"2027-02-29"},{due:""},{step:"note"},{done:"true"}])assert.equal(parsePlan(new URLSearchParams({...valid,...change})),null);
+ const duplicate=new URLSearchParams(valid);duplicate.append("exam","det");assert.equal(parsePlan(duplicate),null);
+});
+test("fictional Pine Junction and Harbor keep separate claims and dates",()=>{
+ const pine=colleges.find(x=>x.id==="pine-junction");
+ assert.deepEqual(pine.facts.slice(2,4).map(f=>f.dateISO),["2027-01-15","2027-01-05"]);
+ assert.match(pine.facts[4].text,/optional/);assert.match(pine.facts[6].text,/may apply/);
+ assert.equal(colleges[1].facts[4].text,"Required");assert.equal(colleges[1].facts[5].state,"unknown");
+ assert.equal(colleges[0].facts[6].state,"unknown");
+});

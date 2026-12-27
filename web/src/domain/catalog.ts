@@ -171,6 +171,16 @@ export const colleges: College[] = [
       ),
     ],
   },
+  {
+
+    id: "pine-junction",
+    name: "Pine Junction University",
+    program: "Fictional first-year example",
+    funding: grant("Need-based aid route"),
+    award: "Pine Junction sample grant",
+    coverage: {Tuition:missing,"Living costs":missing,Travel:missing,Fees:missing},
+    facts: [missing,missing,deadline("Admission","2027-01-15"),deadline("Funding","2027-01-05"),rule("Test optional"),rule("IELTS Academic at a test centre only"),grant("International first-year applicants may apply. No award guaranteed.")],
+  },
 ];
 export function evidenceNote(value: Datum) {
   const e = value.evidence;
