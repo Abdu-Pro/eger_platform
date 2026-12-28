@@ -11,10 +11,10 @@ function pilotLabel(claim: PilotClaim) {
     case "calendar": return claim.date + " (date only; closing time unknown)";
     case "applicant_local": return claim.date + " " + claim.time + " applicant local time";
     case "relative_offer": return "Within " + claim.days + " days of admission offer";
-    case "conflict": return ["admission","aid"].includes(claim.key) ? "Conflicting source instructions â€” no fixed deadline" : "Conflicting evidence â€” verification needed";
+    case "conflict": return ["admission","aid"].includes(claim.key) ? "Conflicting source instructions — no fixed deadline" : "Conflicting evidence — verification needed";
     case "override": return "Superseding date " + claim.date + " (previously " + claim.prior_date + "); closing time unknown";
-    case "historical_cost": return "Historical " + claim.year + " â€” USD " + claim.amount;
-    case "current_cost": return "Current intake " + claim.year + " â€” USD " + claim.amount;
+    case "historical_cost": return "Historical " + claim.year + " — USD " + claim.amount;
+    case "current_cost": return "Current intake " + claim.year + " — USD " + claim.amount;
     case "unknown": return "Unknown / verification needed";
     default: return "Source note";
   }

@@ -221,6 +221,7 @@ try {
   const pilotPanel=r.locator("section").filter({has:r.getByRole("heading",{name:"Private pilot source drafts",exact:true})});
   check("pilot screenshot contains only controlled fixture revisions and no credential patterns", pile.every(d=>d.college==="qa-pilot" && d.display_name.startsWith("Synthetic Pilot Evidence ")) && !(await pilotPanel.innerText()).match(/@|eyJ|password|secret|token/i));
   const summary = await pilotPanel.innerText();
+  check("historical costs render with a readable separator", summary.includes("Historical 2026-27 \u2014 USD 24000") && !summary.includes("\u00e2\u20ac\u201d"));
   check("reviewer sees independent review gate and source horizon", summary.includes("Pending independent review") && summary.includes("Recheck by"));
   check("reviewer sees conflict and historical figures separated", summary.includes("aid conflict") && summary.includes("Prior-year costs only") && summary.includes("noncurrent revision"));
   await pilotPanel.screenshot({path:"test-results/synthetic/pilot.png"});
