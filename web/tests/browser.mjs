@@ -107,6 +107,13 @@ try {
       await page.getByLabel("Funding evidence").selectOption("unknown");
       assert.equal(await page.locator(".college-row").count(), 1);
       await by("button", "Clear filters").click();
+      const exampleRow = page.locator(".college-row").filter({hasText:"Pine Junction University"});
+      const copy = await exampleRow.innerText();
+      assert.match(copy, /No award guaranteed/);
+      assert.ok(copy.includes("05 Jan 2027") && copy.includes("15 Jan 2027"));
+      if (width === 390 || width === 1440) {
+        await page.screenshot({path: "test-results/readiness-" + width + "-" + theme + ".png", fullPage:true});
+      }
       for (const college of ["Northfield University", "Harbor College"]) {
         const box = by("checkbox", "Compare " + college);
         await box.focus();

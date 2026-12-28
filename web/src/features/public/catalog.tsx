@@ -61,7 +61,7 @@ function Results({ initial,items }: { initial: string; items: College[] }) {
       <Head
         label="Discover / Colleges"
         title="Explore colleges"
-        copy="Choose two fictional colleges to compare. Unknown means we need more evidence."
+        copy="Compare two fictional colleges. Unknown eligibility means you need to check. Permission to apply does not guarantee funding."
       />
       <div className="layout">
         <aside className="filterpanel panel">
@@ -137,6 +137,16 @@ function Results({ initial,items }: { initial: string; items: College[] }) {
                   <span>
                     <small>Admission deadline</small>
                     {item.facts[2].text}
+                  </span>
+                </div>
+                <div className="facts">
+                  <div>
+                    <small>International aid eligibility</small>
+                    <Fact value={item.facts[6]} />
+                  </div>
+                  <span>
+                    <small>Aid deadline</small>
+                    {item.facts[3].text}
                   </span>
                 </div>
               </div>

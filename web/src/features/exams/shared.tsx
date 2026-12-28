@@ -89,7 +89,7 @@ export function Decisions({ items }: { items: College[] }) {
               <dt>Score receipt</dt>
               <dd>Unknown · ask admissions</dd>
             </dl>
-            {c.id === "pine-junction" && c.facts[5].state === "known" && (
+            {!c.publication && c.id === "pine-junction" && c.facts[5].state === "known" && (
               <p>
                 Fictional format rule · IELTS Academic at a test centre only.
                 Other formats unconfirmed.

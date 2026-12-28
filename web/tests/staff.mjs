@@ -220,6 +220,9 @@ try {
   check("pilot reviewer sees historical cost year",await visible(r,"Historical 2026-27"));
   const pilotPanel=r.locator("section").filter({has:r.getByRole("heading",{name:"Private pilot source drafts",exact:true})});
   check("pilot screenshot contains only controlled fixture revisions and no credential patterns", pile.every(d=>d.college==="qa-pilot" && d.display_name.startsWith("Synthetic Pilot Evidence ")) && !(await pilotPanel.innerText()).match(/@|eyJ|password|secret|token/i));
+  const summary = await pilotPanel.innerText();
+  check("reviewer sees independent review gate and source horizon", summary.includes("Pending independent review") && summary.includes("Recheck by"));
+  check("reviewer sees conflict and historical figures separated", summary.includes("aid conflict") && summary.includes("Prior-year costs only") && summary.includes("noncurrent revision"));
   await pilotPanel.screenshot({path:"test-results/synthetic/pilot.png"});
   const absent=await guest.request.get(rest+"/eger_catalog?college=eq.qa-pilot&select=college",{headers:{apikey:key}});
   check("pilot has no public catalog projection",absent.ok() && JSON.stringify(await absent.json())==="[]");
@@ -355,6 +358,10 @@ try {
   await guest.goto(base + "/colleges/meadow");
   check("stale source shown as requiring fresh review", await visible(guest,"Needs fresh review (previous date: 2027-03-12)"));
   await guest.goto(base + "/colleges");
+  const directory = await guest.locator("body").innerText();
+  check("private pilot details absent from public Explore", !/Synthetic Pilot Evidence|Prior-year costs only|Private pilot source drafts/.test(directory));
+  const sample = await guest.locator(".college-row").filter({hasText:"Pine Junction University"}).first().innerText();
+  check("public directory separates aid eligibility and dates",sample.includes("may apply") && sample.includes("award not guaranteed") && sample.includes("2027-01-05") && sample.includes("2027-01-15"));
   check("unreviewed draft absent from public directory", !(await visible(guest,specimen.name)));
   const decision = {
     item,
