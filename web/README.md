@@ -71,3 +71,5 @@ Open staff content in the isolated CI app, then choose **Open isolated staff des
 Open /tests from the preview bar. Compare fictional college rules, then try /tests/sat or /tests/english. Change a target and weekly minutes to preview an Ethiopian calendar-day schedule (Gregorian dates, East Africa Time). Print locally if useful. Guest edits do not transfer to private plans. Recheck the linked provider rules, costs and dates before making decisions.
 
 Only the disposable synthetic pilot supports /student/tests. Open a private plan from a guide or the student desk. Save one plan per exam across colleges, update completion or confirm removal. College checklists are separate. No scores, credentials or notes belong in the planner.
+
+See the [staging rehearsal and decision checklist](STAGING.md) for hosted blockers, recovery, mobile checks and the five-person fictional usability protocol.

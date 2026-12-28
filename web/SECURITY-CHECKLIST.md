@@ -83,3 +83,9 @@ Review against https://supabase.com/docs/guides/database/postgres/row-level-secu
 Rechecked npm audit and GitHub maintainer notices for Next.js, React, Supabase Auth and JS, TypeScript, PGlite and Playwright. No dependency changes or known npm findings. Compared GHSA-7v27-pfr2-q832, GHSA-xqc2-xf4c-x3h3 and GHSA-3vm6-7667-4q5h against the pinned Next.js 16.5.3, React 19.3.1 and Auth floor 2.200.0. Repeat on each change.
 
 Recheck both direct API access and rendered pages. Confirm the anonymous projection stays empty for staged drafts, student queue reads stay empty, non-fixture decisions stay disabled, and superseded versions have no authority. Keep the human review packet offline. No URL fetching, client-side permission checks, new grants or publication path were added.
+
+## Staging rehearsal | 2026-12-29
+
+Rechecked the npm lock and the seven maintainer feeds listed above. No dependency versions changed and npm audit reported zero known vulnerabilities. The CI stack must still verify the Auth image floor. For each candidate repeat direct owner-isolation, logout, abuse and private-cache tests plus [restore and staging checks](STAGING.md). A clean dependency audit cannot establish hosted safety.
+
+Three local Chrome probes measured the first in-view college heading at 1507, 1604 and 1687 ms under simulated constraints. Timing is advisory. Do not treat loopback as a regional or physical-device result. The disposable restore demonstrated stale data returning from a snapshot and removal before access resumed. No managed backup was taken.
