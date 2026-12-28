@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import assert from "node:assert/strict";
 
+import { readiness } from "../src/domain/readiness.ts";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const checked = "2026-12-25"; // Original source date, not automatically refreshed by import.
 function prepare(r, replacements) {
@@ -50,7 +51,7 @@ function prepare(r, replacements) {
   }
   return {college_id:r.id,intake:r.intake,name:r.name,application_round:r.round.startsWith("International")?"international-fall":r.round,revision_number:1,source_claims:items};
 }
-const [input,review,output,...extra]=process.argv.slice(2);
+const [input,review,output,corrections,...extra]=process.argv.slice(2);
 assert.ok(input&&review&&output&&!extra.length&&isAbsolute(input)&&isAbsolute(review)&&isAbsolute(output),"Supply absolute private input, source-recheck overrides and new output paths.");
 const sourcePath=await realpath(input), reviewPath=await realpath(review), destParent=await realpath(dirname(output)), dst=resolve(destParent,output.split(/[\\/]/).pop());
 const repo=await realpath(resolve(root,".."));
@@ -68,6 +69,21 @@ const overrides=JSON.parse(reviewRaw);
 assert.ok(overrides && !Array.isArray(overrides) && Object.keys(overrides).every(id=>inputPacket.records.some(r=>r.id===id)));
 const records=inputPacket.records.map(r=>prepare(r,overrides[r.id]));
 assert.equal(new Set(records.map(r=>r.college_id)).size,10);
+// Optional second revision. Retain both in the disposable review history.
+if (corrections !== undefined) {
+  assert.ok(isAbsolute(corrections) && outside(await realpath(corrections)));
+  const delta = await readFile(corrections, "utf8");
+  assert.ok(Buffer.byteLength(delta) <= 40000);
+  const patch = JSON.parse(delta);
+  assert.ok(patch && typeof patch === "object" && !Array.isArray(patch));
+  for (const id of Object.keys(patch)) {
+    const previous = records.find(r => r.college_id === id);
+    assert.ok(previous && patch[id] && !Array.isArray(patch[id]) && Object.keys(patch[id]).length);
+    const updated = prepare(inputPacket.records.find(r => r.id === id), {...overrides[id], ...patch[id]});
+    assert.ok(JSON.stringify(updated.source_claims) !== JSON.stringify(previous.source_claims));
+    records.push({...updated,revision_number:2});
+  }
+}
 const db=new PGlite();
 try{
   await db.exec(await readFile(resolve(root,"tests/claims.sql"),"utf8"));
@@ -82,12 +98,22 @@ try{
   });
   for(const r of records) await request(editor,"select public.eger_staff_pilot_submit($1,$2,$3,$4,$5,$6)",[
     r.college_id,r.intake,r.name,r.application_round,r.revision_number,JSON.stringify(r.source_claims)]);
-  const [{queue}]=await request(reviewer,"select public.eger_staff_pilot_queue() as queue");
+  const [{queue:history}]=await request(reviewer,"select public.eger_staff_pilot_queue() as queue");
+  assert.equal(history.length,records.length);
+  // Keep the original source packet regression guards, even after new revisions.
+  const first = history.filter(r => r.revision === 1);
+  assert.equal(first.filter(r=>r.claims.some(c=>c.kind==="conflict")).length,1);
+  assert.equal(first.filter(r=>r.claims.some(c=>c.kind==="relative_offer")).length,1);
+  const queue = history.filter(r => r.latest);
+  assert.equal(new Set(queue.map(r => r.college)).size,10);
   assert.equal(queue.length,10);
+  const asOf = (await db.query("select current_date::text as day")).rows[0].day;
+  for (const row of history) {
+    assert.ok(row.state === "pending" && !row.can_review && !row.can_rehearse && !row.claim_checks && !row.dispositions);
+    row.summary = readiness(row,asOf);
+  }
   assert.equal((await request("00000000-0000-4000-8000-000000000001","select public.eger_staff_pilot_queue() as queue"))[0].queue.length,0);
   assert.equal((await request(null,"select count(*)::int as n from public.eger_catalog"))[0].n,0);
-  assert.equal(queue.filter(r=>r.claims.some(c=>c.kind==="conflict")).length,1);
-  assert.equal(queue.filter(r=>r.claims.some(c=>c.kind==="relative_offer")).length,1);
-  await writeFile(dst,JSON.stringify({status:"PRIVATE STAGED DRAFTS – no approval, publication or reminder authority",source_checked:checked,staging_runtime:"disposable PGlite with real project migrations and synthetic editor/reviewer roles",queue},null,2),{encoding:"utf8",flag:"wx",mode:0o600});
-  console.log("PASS: 10 private drafts staged under editor; reviewer sees 10; student sees 0; public catalog contains 0.");
+  await writeFile(dst,JSON.stringify({status:"PRIVATE STAGED DRAFTS - no approval, publication or reminder authority",source_checked:checked,asOf,staging_runtime:"disposable PGlite with real project migrations and synthetic editor/reviewer roles",queue,prior:history.filter(r=>!r.latest)},null,2),{encoding:"utf8",flag:"wx",mode:0o600});
+  console.log("PASS: 10 private drafts staged under editor; reviewer sees 10 latest; student sees 0; public catalog contains 0.");
 }finally{await db.close();}

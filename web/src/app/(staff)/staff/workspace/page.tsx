@@ -1,3 +1,5 @@
+import { readiness } from "@/domain/readiness";
+import type { PilotDraft } from "@/server/staff";
 import { evidenceFields,isClock,zones } from "@/domain/evidence";
 import { Head, Panel } from "@/components/ui";
 import { config, published } from "@/server/student";
@@ -17,6 +19,18 @@ function pilotLabel(claim: PilotClaim) {
     default: return "Source note";
   }
 }
+function ReviewSummary({ draft }: { draft: PilotDraft }) {
+  const s = readiness(draft, new Date().toISOString().slice(0, 10));
+  const labels = (keys: string[]) => keys.join(", ").replaceAll("_", " ");
+  return <div className="notice">
+    <strong>Review status · {s.next}</strong>
+    <p>Oldest check {s.oldest ?? "unknown"} · {s.fresh ? "Recheck by " + s.recheck + " UTC" : "Check sources again"}</p>
+    {s.holds.length > 0 && <p>Blockers · {labels(s.holds)}</p>}
+    {s.unknown.length > 0 && <p>Unknown · {labels(s.unknown)}</p>}
+    {s.historical.length > 0 && <p>Prior-year costs only · {labels(s.historical)}</p>}
+    {s.timing.map(t => <p key={t}>{t}</p>)}
+  </div>;
+}
 async function PilotPanel({who}: {who: NonNullable<Awaited<ReturnType<typeof staffIdentity>>>}) {
   const drafts=await pilotQueue(who).catch(()=>null);
   return <Panel title="Private pilot source drafts">
@@ -25,6 +39,7 @@ async function PilotPanel({who}: {who: NonNullable<Awaited<ReturnType<typeof sta
     {drafts?.map(d => <article key={d.id} className="panel stack">
       <h3>{d.display_name}</h3>
       <p>{d.college} | {d.cycle} | {d.round} | Draft revision {d.revision} | {d.latest?"Latest draft":"Superseded draft"} | {d.state === "rehearsed" ? "Private rehearsal recorded" : d.state === "approve" ? "Reviewed privately; not public" : d.state === "return" ? "Returned for correction" : "Not reviewed"}</p>
+      <ReviewSummary draft={d} />
       {!d.fresh && <p role="status" className="notice">Evidence needs a fresh source check; do not advance this revision.</p>}
       {d.review_note && <p>Review note: {d.review_note} ({d.reviewed_at?.slice(0,10)})</p>}
       {d.rehearsal_note && <p>Private rehearsal: {d.rehearsal_note} ({d.rehearsed_at?.slice(0,10)})</p>}

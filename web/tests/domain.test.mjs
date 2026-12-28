@@ -243,3 +243,93 @@ test("fictional Pine Junction and Harbor keep separate claims and dates",()=>{
  assert.equal(colleges[1].facts[4].text,"Required");assert.equal(colleges[1].facts[5].state,"unknown");
  assert.equal(colleges[0].facts[6].state,"unknown");
 });
+
+import { readiness } from "../src/domain/readiness.ts";
+import { pilotFixture } from "./pilot-fixture.mjs";
+
+const readinessToday = "2026-12-29";
+function readinessInput(kind = "relative_offer", changes = {}) {
+  const claims = pilotFixture(kind).source_claims.map((c) => ({ ...c, checked_on: readinessToday }));
+  return { college: "qa-pilot", latest: true, fresh: true, state: "pending", claims, ...changes };
+}
+
+test("readiness summarizes pending synthetic evidence", () => {
+  const result = readiness(readinessInput(), readinessToday);
+  assert.deepEqual(result.holds, []);
+  assert.equal(result.fresh, true);
+  assert.equal(result.oldest, readinessToday);
+  assert.equal(result.recheck, "2027-03-29");
+  assert.deepEqual(result.unknown, ["food", "fees", "travel"]);
+  assert.deepEqual(result.historical, ["tuition"]);
+  assert.match(result.timing[0], /relative/);
+  assert.match(result.next, /Pending independent review.*not current/);
+});
+
+test("readiness labels synthetic review as rehearsal only", () => {
+  const result = readiness(readinessInput("override", { state: "approve" }), readinessToday);
+  assert.match(result.next, /rehearsal only/);
+  assert.doesNotMatch(result.next, /publishable|approv/i);
+});
+
+test("readiness treats 90 days as fresh and day 91 as stale", () => {
+  const input = readinessInput();
+  assert.equal(readiness(input, "2027-03-29").fresh, true);
+  const stale = readiness(input, "2027-03-30");
+  assert.equal(stale.fresh, false);
+  assert.ok(stale.holds.includes("data expired"));
+});
+
+test("readiness holds unsafe revisions and data", () => {
+  for (const changes of [{ latest: false }, { fresh: false }, { state: "return" }, { state: "conflict" }]) {
+    assert.ok(readiness(readinessInput("relative_offer", changes), readinessToday).holds.length);
+  }
+  assert.ok(readiness(readinessInput("conflict"), readinessToday).holds.includes("aid conflict"));
+  assert.ok(readiness(readinessInput(), "2026-12-28").holds.includes("check date in the future"));
+});
+
+test("readiness requires each key once and allows optional conditions", () => {
+  const input = readinessInput();
+  const extra = { key: "conditions", kind: "note", checked_on: readinessToday };
+  assert.deepEqual(readiness({ ...input, claims: [...input.claims, extra] }, readinessToday).holds, []);
+  assert.ok(readiness({ ...input, claims: input.claims.slice(1) }, readinessToday).holds.length);
+  assert.ok(readiness({ ...input, claims: [...input.claims, input.claims[0]] }, readinessToday).holds.length);
+});
+
+test("readiness fails closed on impossible or malformed days", () => {
+  const input = readinessInput();
+  for (const bad of ["2026-02-30", "2026-13-01", "2026-1-01", "2026-12-29T00:00:00Z"]) {
+    const claims = input.claims.map((c, i) => (i === 0 ? { ...c, date: bad } : c));
+    assert.deepEqual(readiness({ ...input, claims }, readinessToday).holds, ["malformed input"]);
+    assert.equal(readiness(input, bad).fresh, false);
+  }
+  assert.equal(readiness({ ...input, claims: [null] }, readinessToday).fresh, false);
+});
+
+test("readiness cautions on reached days without inferring closure", () => {
+  const input = readinessInput("override");
+  assert.deepEqual(readiness(input, "2027-01-04").timing, []);
+  assert.equal(readiness(input, "2027-01-05").timing.length, 1);
+  const later = readiness(input, "2027-02-02");
+  assert.equal(later.timing.length, 2);
+  assert.ok(later.timing.every((note) => note.includes("closure not inferred")));
+  assert.deepEqual(later.holds, []);
+});
+
+test("real identities have no synthetic review or publication path", () => {
+  const draft = readinessInput("override", { college: "outside-fixture" });
+  assert.match(readiness(draft, readinessToday).next, /Real decisions disabled/);
+  for (const state of ["approve", "rehearsed"]) {
+    assert.ok(readiness({...draft, state}, readinessToday).holds.includes("invalid real draft status"));
+  }
+  draft.claims[0].date = "2028-01-01";
+  assert.equal(readiness(draft, readinessToday).fresh, false);
+});
+test("aid process conflicts and unknown English rules stay unresolved", () => {
+  const draft = readinessInput();
+  draft.claims.find(c => c.key === "aid_process").kind = "conflict";
+  draft.claims.find(c => c.key === "english").kind = "unknown";
+  const result = readiness(draft, readinessToday);
+  assert.ok(result.holds.includes("aid_process conflict"));
+  assert.ok(result.holds.includes("english needs verification"));
+  assert.ok(result.unknown.includes("english"));
+});
