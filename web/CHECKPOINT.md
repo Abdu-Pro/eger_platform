@@ -93,3 +93,13 @@ From web, run npm ci, npm run build and npm start -- -p 3314. Visit http://127.0
 Local preview passed lint, typecheck, production build, 24 domain tests, 37 database checks, 10 disabled-session checks and 176 responsive page checks at 320/390/768/1440 in light and dark. See backend-ci.yml on the exact development commit for disposable provider results, including save, reload, removal, isolation, export and deletion. The migration requires the existing isolated fixture gate and live synthetic sessions. Never enable it for real applicants.
 
 Next validation is a moderated five-person rehearsal with fictional examples. No participants or institutional data were used. Original educator-reviewed drills and an error notebook remain future work.
+
+## 0.14.0 | Catalog readiness | 2026-12-29
+
+Open /colleges in the default fictional preview. Compare admission and aid dates, then inspect each eligibility source. A funding route does not establish eligibility or an award. A private draft never supplies a public fact. The test guide no longer adds a sample format rule to connected records based on the college ID.
+
+In isolated CI, use /staff/workspace with authorized synthetic accounts. Inspect conflicts, pending reviews, earlier revisions, unknown fields, prior-year costs and timing warnings. A source check is within its age window through day 90 UTC. Recheck volatile facts before use even inside that window. The summary is advisory. Existing database permissions, review decisions and fixture restrictions remain authoritative.
+
+For offline operator validation with Node 26, run `node scripts/pilot-stage.mjs REGISTER OVERRIDES NEW_OUTPUT [CORRECTIONS]` from web. Supply absolute paths outside all checkouts. Never put inputs or outputs in Git, CI, static assets or logs. The optional corrections JSON maps existing college IDs to complete replacement claims by key. It stages a second revision in a disposable database, retaining prior claims. Treat the output as a dated private snapshot. Individual checked_on fields control age. Never advance a stale snapshot or treat a recreated ID as a durable approval.
+
+Next gate: independent authorized human review of each exact revision, round, date, eligibility rule, test policy and cost year against primary sources. Return errors for correction, keep unresolved facts withheld and require a separate publisher decision. The current real-profile path supports neither approval nor publication. No production authority or live launch is implied.

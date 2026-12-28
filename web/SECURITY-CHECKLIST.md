@@ -77,3 +77,9 @@ Sources: Supabase [RLS](https://supabase.com/docs/guides/database/postgres/row-l
 Rechecked npm audit (zero known findings, unchanged dependencies) and GitHub maintainer advisories for Next.js, React, Supabase Auth and JS, TypeScript, Playwright and PGlite. Compared Next 16.5.3 and React 19.3.1 to published affected versions. Keep the Auth image floor of 2.200.0 and recheck each run. Repeat before promotion. Audit coverage does not establish production security.
 
 Review against https://supabase.com/docs/guides/database/postgres/row-level-security and https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html. Check exact Origin, bounded unique fields, fixed redirects, no-store, session and fixture checks, owner RLS and restricted column grants. Test direct API isolation, staff exclusion, revoked sessions, export failure when access is disabled and deletion cascade. Never infer test acceptance or receipt from a plan.
+
+## Catalog readiness | 2026-12-29
+
+Rechecked npm audit and GitHub maintainer notices for Next.js, React, Supabase Auth and JS, TypeScript, PGlite and Playwright. No dependency changes or known npm findings. Compared GHSA-7v27-pfr2-q832, GHSA-xqc2-xf4c-x3h3 and GHSA-3vm6-7667-4q5h against the pinned Next.js 16.5.3, React 19.3.1 and Auth floor 2.200.0. Repeat on each change.
+
+Recheck both direct API access and rendered pages. Confirm the anonymous projection stays empty for staged drafts, student queue reads stay empty, non-fixture decisions stay disabled, and superseded versions have no authority. Keep the human review packet offline. No URL fetching, client-side permission checks, new grants or publication path were added.

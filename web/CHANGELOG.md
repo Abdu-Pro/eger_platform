@@ -71,3 +71,8 @@ These versions track the internal preview. No GitHub release or tag accompanies 
 
 - Compare fictional test policies, follow dated official resources and preview a bounded weekly schedule for SAT, TOEFL iBT, IELTS Academic or DET.
 - Keep one owner-scoped plan per exam in the isolated pilot. Include it in account export and deletion. Preserve separate college verification tasks.
+
+## 0.14.0 - private catalog readiness
+
+- Preserve earlier revisions and display review blockers, evidence age and unresolved claims without granting any new permissions.
+- Separate international aid eligibility, aid dates and admission dates on fictional Explore cards. Keep preview-only test format notes out of the connected catalog.
