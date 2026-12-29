@@ -18,7 +18,12 @@ if (!gate.includes(line) || !sample.startsWith("export const records="))
 const viewLine = 'import { html, css } from "../view.generated.mjs";';
 const view = read("view.generated.mjs");
 if (!gate.includes(viewLine) || !view.startsWith("export const html=")) throw Error("Unexpected view module");
-const standalone = gate.replace(line, () => sample.slice(7)).replace(viewLine, () => view.replace(/^export const /gm, "const "));
+const providerLine = 'import { provider } from "../../src/domain/owner-provider.mjs";';
+const provider = read("../src/domain/owner-provider.mjs");
+if (!gate.includes(providerLine) || !provider.includes("export function provider(")) throw Error("Unexpected provider module");
+// Provider and gate both need the same JWT regex; isolate module declarations in a closure.
+const inlineProvider = "const provider=(()=>{\n" + provider.replace(/^export /gm, "") + "\nreturn provider;\n})();";
+const standalone = gate.replace(line, () => sample.slice(7)).replace(viewLine, () => view.replace(/^export const /gm, "const ")).replace(providerLine, () => inlineProvider);
 if (
   /\bimport\b|sb_secret_|BEGIN PRIVATE KEY|eyJ[\w-]{20}|process\.env\.EGER_TEST/.test(
     standalone,

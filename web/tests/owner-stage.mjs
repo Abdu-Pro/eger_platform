@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { handle } from "../staging/functions/gate.mjs";
+import { verifyHostedOwner } from "../src/domain/owner-provider.mjs";
 const id = "11111111-1111-4111-8111-111111111111",
   factor = "22222222-2222-4222-8222-222222222222";
 const origin = "https://synthetic-stage.netlify.app";
@@ -134,6 +135,16 @@ test("shared Explore includes each fictional card, source disclosure and no scri
   assert.doesNotMatch(html,/<script\b|\sstyle=|\son\w+=|https?:\/\//i);
   const css=await (await handle(make("/stage.css",{cookie}),env,mock)).text();
   assert.match(css,/\.college-row/); assert.doesNotMatch(css,/@import\b|url\s*\(/i);
+});
+test("reusable hosted owner verifier accepts only authenticated pinned identity", async()=>{
+  const passed=await verifyHostedOwner(make("/colleges",{cookie}),env,mock);
+  assert.deepEqual(passed,{ok:true,userId:id});
+  for(const req of [make("/colleges"),make("/colleges",{cookie:"__Host-eger-stage=bad"}),make("/colleges",{cookie:cookie+"; "+cookie}),make("/colleges",{cookie,host:"other.netlify.app"})]){
+    let contacted=false;
+    assert.deepEqual(await verifyHostedOwner(req,env,async()=>{contacted=true;throw Error()}),{ok:false}); assert.equal(contacted,false);
+  }
+  for(const bad of [{...env,STAGE_MODE:"disabled"},{...env,CONTEXT:"deploy-preview"},{...env,STAGE_REF:"wrong"}]) assert.deepEqual(await verifyHostedOwner(make("/colleges",{cookie}),bad,mock),{ok:false});
+  for(const send of [async()=>{throw Error("private")},async()=>new Response("",{status:429}),async()=>Response.json({...user,id:factor}),async()=>Response.json({...user,factors:[...user.factors,...user.factors]}),async(url)=>Response.json(url.endsWith("/user")?user:false)]) assert.deepEqual(await verifyHostedOwner(make("/colleges",{cookie}),env,send),{ok:false});
 });
 const body = "password=synthetic-credential&code=123456";
 test("same-origin, exact domain and unique cookie", async () => {

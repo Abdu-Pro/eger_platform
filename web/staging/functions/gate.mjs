@@ -1,13 +1,13 @@
 // Netlify Functions v2. The publish directory contains no preview bytes.
 import { records } from "../sample.mjs";
 import { html, css } from "../view.generated.mjs";
+import { provider } from "../../src/domain/owner-provider.mjs";
 export const config = {
   path: "/*",
   preferStatic: false,
   rateLimit: { windowSize: 60, windowLimit: 30, aggregateBy: ["ip", "domain"] },
 };
 const cookie = "__Host-eger-stage";
-const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const jwt = /^[\w-]+\.[\w-]+\.[\w-]+$/;
 const headers = {
   "Cache-Control": "private, no-store, max-age=0",
@@ -36,92 +36,6 @@ const sessionCookie = (token) => ({
 });
 const login =
   '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Private access</title><main><h1>Private access</h1><form method="post" action="/login"><p><label>Staging password <input type="password" required maxlength="128" name="password" autocomplete="current-password"></label></p><p><label>Authenticator code <input required name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code"></label></p><button>Sign in</button></form></main></html>';
-function provider(env, send) {
-  const {
-    STAGE_REF: ref,
-    STAGE_KEY: key,
-    STAGE_UID: id,
-    STAGE_FACTOR: factor,
-    STAGE_EMAIL: email,
-  } = env;
-  if (
-    !/^[a-z]{20}$/.test(ref ?? "") ||
-    !/^sb_publishable_[\w-]{18,120}$/.test(key ?? "") ||
-    !uuid.test(id) ||
-    !uuid.test(factor) ||
-    !/^eger-[a-z0-9-]{4,60}@example\.invalid$/.test(email)
-  )
-    throw Error();
-  const deadline = AbortSignal.timeout(9000);
-  async function call(path, token, body) {
-    const res = await send("https://" + ref + ".supabase.co/" + path, {
-      method: body ? "POST" : "GET",
-      redirect: "error",
-      cache: "no-store",
-      signal: path.startsWith("auth/v1/logout")
-        ? AbortSignal.timeout(3000)
-        : AbortSignal.any([deadline, AbortSignal.timeout(4000)]),
-      headers: {
-        apikey: key,
-        "Content-Type": "application/json",
-        ...(token ? { authorization: "Bearer " + token } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!res.ok) throw Error();
-    if (path.startsWith("auth/v1/logout")) return;
-    return res.json();
-  }
-  const revoke = (t) => call("auth/v1/logout?scope=local", t, {});
-  async function validate(t) {
-    if (!jwt.test(t) || t.length > 3800) throw Error();
-    const u = await call("auth/v1/user", t);
-    const factors = u.factors?.filter((f) => f.status === "verified");
-    if (
-      u.id !== id ||
-      u.email !== email ||
-      !u.email_confirmed_at ||
-      u.is_anonymous !== false ||
-      factors?.length !== 1 ||
-      factors[0].id !== factor ||
-      factors[0].factor_type !== "totp"
-    )
-      throw Error();
-    if (
-      (await call("rest/v1/rpc/eger_stage_active", t, {
-        expected_user: id,
-        expected_factor: factor,
-      })) !== true
-    )
-      throw Error();
-  }
-  async function signIn(password, code) {
-    const first = await call("auth/v1/token?grant_type=password", null, {
-      email,
-      password,
-    });
-    let token = first.access_token;
-    try {
-      if (!jwt.test(token) || first.user?.id !== id) throw Error();
-      const path = "auth/v1/factors/" + factor;
-      const challenge = await call(path + "/challenge", token, {});
-      if (!uuid.test(challenge.id)) throw Error();
-      const verified = await call(path + "/verify", token, {
-        challenge_id: challenge.id,
-        code,
-      });
-      if (!jwt.test(verified.access_token)) throw Error();
-      token = verified.access_token;
-      await validate(token);
-      return token;
-    } catch {
-      if (jwt.test(token)) await revoke(token).catch(() => {});
-      throw Error();
-    }
-  }
-  return { validate, signIn, revoke };
-}
-
 export async function handle(request, env, send) {
   try {
     const url = new URL(request.url);

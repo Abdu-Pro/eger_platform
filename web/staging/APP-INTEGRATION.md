@@ -16,3 +16,9 @@ Review: Claude Code reviewed the public architecture and candidate changes; its 
 4. Only after verified owner-only interactive staging, invite consenting testers with explicit approval, actual low-bandwidth/mobile checks and independent security review. Public release remains separately authorized.
 
 This slice intentionally does not provide search, comparison, saved plans, enrollment or the full interactive hosted application. Those remain implementation milestones rather than claims about what is deployed.
+
+## Runtime boundary and reusable hosted verifier (subsequent local increment)
+
+Next preview now requires an explicit local runtime mode plus the loopback launcher; missing/unknown modes, provider markers, staging variables and conflicting host headers close the app. Proxy rejects early, and layout, catalog and isolated student adapter repeat the boundary. The Host check is not network isolation; local launcher binds 127.0.0.1. Runtime tests launch the built application in three configurations, exercise routes, RSC, static assets and forged hosts, and verify genuine local preview and disabled account API. Existing CI startup remains explicitly separated.
+
+The proven owner provider module is reusable and now accepted by a distinct verification-only interface that returns only an owner ID on a verified provider session, no credentials or token. Configuration and context still must originate from a trusted, reviewed hosting runtime. Its simulated provider tests cover missing/duplicate/malformed token, wrong identity/factor, alternate host/context, unavailable provider and revoked session. The original gate uses the same extracted provider and package equivalence regression tests. No real hosted Next mode is enabled by this increment; next is transport/context validation and protected interactive route integration, then hosted-compatible synthetic multi-user migration testing.
