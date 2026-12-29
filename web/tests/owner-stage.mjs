@@ -141,6 +141,27 @@ test("login, protected SSR, data, styles, logout", async () => {
   const out = await handle(make("/logout", { cookie }, ""), env, mock);
   assert.match(out.headers.get("set-cookie"), /Max-Age=0/);
 });
+test("failed sign-in after request deadline still attempts bounded cleanup", async () => {
+  let revoked = false;
+  const send = async (url, opts) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith("/token")) return Response.json({ user, access_token: token });
+    if (path.endsWith("/challenge")) {
+      await new Promise((resolve) => setTimeout(resolve, 9200));
+      throw Error("request deadline elapsed");
+    }
+    if (path.endsWith("/logout")) {
+      assert.equal(opts.signal.aborted, false);
+      revoked = true;
+      return new Response(null, { status: 204 });
+    }
+    throw Error("unexpected provider path");
+  };
+  const denied = await handle(make("/login", {}, body), env, send);
+  assert.equal(denied.status, 403);
+  assert.equal(revoked, true);
+  assert.match(denied.headers.get("set-cookie"), /Max-Age=0/);
+});
 test("empty install, restricted ACL, session expiry, MFA and revocation", async () => {
   const db = new PGlite();
   const sql = (file) =>

@@ -30,6 +30,11 @@ test("repeatable standalone owner gateway, empty static files and disabled-by-de
   const { default: gate, config } = await import(pathToFileURL(file).href);
   assert.equal(config.preferStatic, false);
   assert.equal(config.path, "/*");
+  assert.deepEqual(config.rateLimit, {
+    windowSize: 60,
+    windowLimit: 30,
+    aggregateBy: ["ip", "domain"],
+  });
   for (const path of [
     "/",
     "/login",

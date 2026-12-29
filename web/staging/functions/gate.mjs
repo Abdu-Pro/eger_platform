@@ -1,6 +1,10 @@
 // Netlify Functions v2. The publish directory contains no preview bytes.
 import { records } from "../sample.mjs";
-export const config = { path: "/*", preferStatic: false };
+export const config = {
+  path: "/*",
+  preferStatic: false,
+  rateLimit: { windowSize: 60, windowLimit: 30, aggregateBy: ["ip", "domain"] },
+};
 const cookie = "__Host-eger-stage";
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const jwt = /^[\w-]+\.[\w-]+\.[\w-]+$/;
@@ -73,7 +77,9 @@ function provider(env, send) {
       method: body ? "POST" : "GET",
       redirect: "error",
       cache: "no-store",
-      signal: AbortSignal.any([deadline, AbortSignal.timeout(4000)]),
+      signal: path.startsWith("auth/v1/logout")
+        ? AbortSignal.timeout(3000)
+        : AbortSignal.any([deadline, AbortSignal.timeout(4000)]),
       headers: {
         apikey: key,
         "Content-Type": "application/json",
