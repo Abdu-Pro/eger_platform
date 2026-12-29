@@ -6,14 +6,15 @@
     "dev": "node scripts/preview.mjs dev",
     "build": "next build",
     "start": "node scripts/preview.mjs start",
-    "lint": "eslint src tests staging/functions staging/build.mjs staging/render.mjs staging/bundle.mjs staging/package-site.mjs scripts/enroll-owner.mjs scripts/preview.mjs",
+    "lint": "eslint src tests staging/functions staging/interactive staging/build.mjs staging/render.mjs staging/bundle.mjs staging/package-site.mjs scripts/enroll-owner.mjs scripts/preview.mjs",
     "test:owner": "node tests/enroll-owner.mjs && node staging/build.mjs && node --test tests/owner-stage.mjs tests/package-site.mjs && node tests/owner-browser.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test tests/domain.test.mjs",
     "test:browser": "node tests/browser.mjs && node tests/staging.mjs",
     "test:db": "node --test tests/policies.mjs && node --test tests/recovery.mjs",
     "test:session": "node --test tests/session.mjs",
-    "test:runtime": "node tests/runtime-boundary.mjs"
+    "test:runtime": "node tests/runtime-boundary.mjs",
+    "test:interactive-owner": "node staging/build.mjs && node --test tests/owner-edge.mjs && node tests/owner-interactive-browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.121.0",

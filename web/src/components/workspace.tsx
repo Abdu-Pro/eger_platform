@@ -75,8 +75,10 @@ function Navigation({
 export function Workspace({
   children,
   connected = false,
+  ownerStage = false,
 }: {
   children: React.ReactNode;
+  ownerStage?: boolean;
   connected?: boolean;
 }) {
   const path = usePathname(),
@@ -160,13 +162,12 @@ export function Workspace({
         Skip to content
       </a>
       <div className="preview">
-        <strong>STUDIO / 04.4</strong>{" "}
-        {connected
+        <strong>{ownerStage ? "PRIVATE STAGING" : "STUDIO / 04.4"}</strong>{" "}
+        {ownerStage ? "Fictional records · owner rehearsal" : connected
           ? "Isolated fictional catalog"
           : "Fictional preview · local only"}{" "}
         <Link href="/">Discover</Link>
-        <Link href="/tests">Tests</Link> <Link href="/sign-in">Account</Link>
-        <Link href="/staff/content">Staff preview</Link>
+        <Link href="/tests">Tests</Link> {ownerStage ? <form method="post" action="/logout"><button type="submit">Sign out</button></form> : <><Link href="/sign-in">Account</Link><Link href="/staff/content">Staff preview</Link></>}
       </div>
       {student ? (
         <div className="app-shell">
