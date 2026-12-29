@@ -1,6 +1,8 @@
 # Staging decision and rehearsal
 
-Gate D preparation • 29 December 2026 • no infrastructure authorized or created
+**Owner-only staging update:** Use the [isolated gateway runbook](staging/README.md) for Legacy Free. The historical credit-plan visibility assumption below does not apply. Hosted access has not been tested.
+
+Gate D preparation • 29 December 2026 • original proposal
 
 ## Decision
 

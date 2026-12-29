@@ -1,0 +1,11 @@
+# Base directory web/staging, no Next plugin. Use only in the isolated site.
+[build]
+  command = "node build.mjs"
+  publish = "empty"
+  functions = "functions"
+
+[build.environment]
+  NODE_VERSION = "24"
+  NETLIFY_NEXT_PLUGIN_SKIP = "true"
+[functions]
+  node_bundler = "esbuild"
