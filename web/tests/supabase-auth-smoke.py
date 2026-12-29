@@ -159,7 +159,9 @@ try:
  if result.returncode: raise SystemExit('Staff checks failed')
  # Reuse the last disposable MFA fixture only after the staff suite has revoked its role.
  # The isolated staging SQL creates no roles and has no dependency on app tables.
- subprocess.run([sys.argv[2],'db','query',"begin;"+Path('staging/session.sql').read_text().split('begin;',1)[1]],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ db_command=['docker','exec','-i','supabase_db_eger-ci-test','psql','-X','-U','postgres','-d','postgres','-At','-v','ON_ERROR_STOP=1']
+ with Path('staging/session.sql').open('rb') as migration:
+  subprocess.run(db_command,stdin=migration,check=True,stdout=subprocess.DEVNULL)
  rpc='/rest/v1/rpc/eger_stage_active'
  args={'expected_user':uid,'expected_factor':factor}
  for attempt in range(15):
