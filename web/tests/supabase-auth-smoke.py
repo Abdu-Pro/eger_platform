@@ -157,6 +157,27 @@ try:
  print('PASS: 2 cross-account privacy survival checks',flush=True)
  result=subprocess.run(['node','tests/staff.mjs'],env=dict(os.environ,EGER_STAFF_FIXTURES=json.dumps(staff),EGER_TEST_PUBLIC_KEY=key,EGER_TEST_CLI=sys.argv[2]))
  if result.returncode: raise SystemExit('Staff checks failed')
+ # Reuse the last disposable MFA fixture only after the staff suite has revoked its role.
+ # The isolated staging SQL creates no roles and has no dependency on app tables.
+ subprocess.run([sys.argv[2],'db','query',"begin;"+Path('staging/session.sql').read_text().split('begin;',1)[1]],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ rpc='/rest/v1/rpc/eger_stage_active'
+ args={'expected_user':uid,'expected_factor':factor}
+ for attempt in range(15):
+  status,_=call('POST',rpc,body=args)
+  if status in (401,403):break
+  time.sleep(1)
+ check('anonymous staging RPC denied',status in (401,403),status)
+ status,login=call('POST','/auth/v1/token?grant_type=password',body={'email':email,'password':password})
+ check('staging AAL1 credential',status==200,status)
+ status,active=call('POST',rpc,login['access_token'],args)
+ check('password alone denied',status==200 and active is False,status)
+ call('POST','/auth/v1/logout?scope=local',login['access_token'],{})
+ # Use a fresh TOTP step. No fixture values go into command arguments or output.
+ time.sleep(31-time.time()%30)
+ fixture=dict(email=email,password=password,id=uid,factor=factor,key=key,code=totp(secret))
+ result=subprocess.run(['node','tests/owner-browser.mjs','--loopback'],env=dict(os.environ,EGER_STAGE_TEST=json.dumps(fixture)))
+ if result.returncode: raise SystemExit('Isolated staging journey failed')
+ print('PASS: staging RPC anonymous and AAL1 denial, MFA browser and logout',flush=True)
 finally:
  server.terminate()
  server.wait(timeout=10)

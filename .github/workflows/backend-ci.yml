@@ -7,6 +7,7 @@ on:
       - 'web/supabase/**'
       - 'web/src/**'
       - 'web/tests/**'
+      - 'web/staging/**'
       - 'web/scripts/**'
       - 'web/*.ts'
       - 'web/*.mjs'
@@ -50,6 +51,7 @@ jobs:
           npm run lint
           npm run typecheck
           npm test
+          npm run test:owner
           npm run test:db
           npm run build
           node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3314 > "$RUNNER_TEMP/preview.log" 2>&1 &
