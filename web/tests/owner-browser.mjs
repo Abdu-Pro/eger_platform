@@ -1,5 +1,6 @@
 import { chromium } from "playwright-core";
 import { handle } from "../staging/functions/gate.mjs";
+import { colleges } from "../src/domain/catalog.ts";
 const origin = "https://synthetic-stage.netlify.app";
 const live =
   process.env.GITHUB_ACTIONS === "true" && process.argv[2] === "--loopback";
@@ -61,13 +62,14 @@ const browser = await chromium.launch({
   args: ["--host-resolver-rules=MAP * ~NOTFOUND"],
 });
 try {
+  let offOrigin=0, cspErrors=0;
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 },
     serviceWorkers: "block",
   });
   await ctx.route("**/*", async (route) => {
     const r = route.request();
-    if (new URL(r.url()).origin !== origin) return route.abort();
+    if (new URL(r.url()).origin !== origin) {offOrigin++;return route.abort();}
     const headers = await r.allHeaders();
     // Browser interception precedes transport's Host and length headers.
     headers.host = new URL(r.url()).host;
@@ -97,6 +99,7 @@ try {
   });
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
+  page.on("console", msg=>{if(msg.type()==="error" && /content.security.policy|violat.*directive|refused to load/i.test(msg.text())) cspErrors++;});
   step = "sign-in form";
   await page.goto(origin + "/login");
   await page.getByLabel("Staging password").fill(fixture.password);
@@ -118,6 +121,29 @@ try {
     ))
   )
     throw Error();
+  step = "shared Explore geometry and evidence";
+  const cards=page.locator(".college-row.panel");
+  if(await cards.count()!==5 || await page.locator("script").count()!==0) throw Error("Unexpected rendered content");
+  if(!await cards.first().evaluate(el=>getComputedStyle(el).display==="grid")) throw Error("Shared stylesheet not applied");
+  for(let i=0;i<colleges.length;i++){
+    const c=colleges[i], card=cards.nth(i), facts=card.locator(".facts");
+    if(!await card.getByRole("heading",{name:c.name,exact:true}).count()) throw Error("Wrong card order");
+    if(!(await facts.nth(0).innerText()).includes(c.facts[2].text)||!(await facts.nth(1).innerText()).includes(c.facts[3].text)||!(await facts.nth(1).innerText()).includes(c.facts[6].text)) throw Error("Fact mapping drift");
+  }
+  const summary=cards.first().locator("summary").first();
+  await summary.focus(); await page.keyboard.press("Enter");
+  if(!await summary.evaluate(el=>el.parentElement.open)) throw Error("Evidence disclosure is not keyboard accessible");
+  await page.setViewportSize({width:320,height:844});
+  if(!await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)) throw Error("Open evidence overflows");
+  await page.keyboard.press("Enter");
+  await summary.evaluate(el=>el.blur());
+  for(const width of [320,390,1440]) {
+    await page.setViewportSize({width,height:844});
+    if(!await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)) throw Error("Horizontal overflow at "+width);
+    if(!live && (width===390||width===1440)) await page.screenshot({path:`test-results/owner-shared-explore-${width}.png`,fullPage:true});
+  }
+  await page.setViewportSize({width:390,height:844});
+  if(offOrigin||cspErrors) throw Error("Unexpected asset or CSP error");
   step = "logout";
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.getByLabel("Staging password").waitFor();

@@ -1,5 +1,6 @@
 // Netlify Functions v2. The publish directory contains no preview bytes.
 import { records } from "../sample.mjs";
+import { html, css } from "../view.generated.mjs";
 export const config = {
   path: "/*",
   preferStatic: false,
@@ -35,26 +36,6 @@ const sessionCookie = (token) => ({
 });
 const login =
   '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Private access</title><main><h1>Private access</h1><form method="post" action="/login"><p><label>Staging password <input type="password" required maxlength="128" name="password" autocomplete="current-password"></label></p><p><label>Authenticator code <input required name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code"></label></p><button>Sign in</button></form></main></html>';
-const css =
-  "body{font:1.1rem/1.6 system-ui;color:#202120;background:#fafaf6;margin:5% auto;max-width:45rem;padding:1rem}article{border-block-start:1px solid;padding-block:1rem}button{font:inherit;background:#d7fc48;color:#171819;padding:.6rem 1rem;border:1px solid;border-radius:.6rem}";
-const escape = (s) =>
-  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-const page = () =>
-  '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EGER | Private rehearsal</title><link rel="stylesheet" href="/stage.css"><main><h1>EGER · Explore</h1><p>Fictional colleges · Fall 2027 · Read-only staging sample</p><form method="post" action="/logout"><button>Sign out</button></form>' +
-  records
-    .map(
-      (r) =>
-        "<article><h2>" +
-        escape(r.name) +
-        "</h2>Admission — " +
-        escape(r.admission) +
-        "<br>Aid — " +
-        escape(r.aid) +
-        "</article>",
-    )
-    .join("") +
-  "</main></html>";
-
 function provider(env, send) {
   const {
     STAGE_REF: ref,
@@ -225,7 +206,7 @@ export async function handle(request, env, send) {
     if (path === "/stage.css") return reply(200, css, "text/css");
     if (path === "/api/sample")
       return reply(200, JSON.stringify(records), "application/json");
-    return reply(200, page(), "text/html");
+    return reply(200, html, "text/html");
   } catch {
     return reply(
       403,

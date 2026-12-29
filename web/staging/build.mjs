@@ -1,4 +1,5 @@
 import { colleges } from "../src/domain/catalog.ts";
+import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync, readdirSync } from "node:fs";
 const root = new URL("./", import.meta.url);
 const publish = new URL("empty/", root);
@@ -8,6 +9,7 @@ if (
   readdirSync(new URL("functions/", root)).join() !== "gate.mjs"
 )
   throw Error("Unexpected deploy files");
+if (createHash("sha256").update(JSON.stringify(colleges)).digest("hex") !== "8ebdfcb34825d2ba228aea9ba284565c7ddd99ca906d778ee3097395f676e744") throw Error("Synthetic fixture content drift; review and repin");
 const names = [
   "Northfield University",
   "Harbor College",
@@ -25,3 +27,5 @@ writeFileSync(
   new URL("sample.mjs", root),
   "export const records=" + JSON.stringify(rows) + ";\n",
 );
+
+await import('./render.mjs');

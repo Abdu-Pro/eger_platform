@@ -15,7 +15,10 @@ const line = 'import { records } from "../sample.mjs";';
 const sample = read("sample.mjs");
 if (!gate.includes(line) || !sample.startsWith("export const records="))
   throw Error("Unexpected entry point");
-const standalone = gate.replace(line, () => sample.slice(7));
+const viewLine = 'import { html, css } from "../view.generated.mjs";';
+const view = read("view.generated.mjs");
+if (!gate.includes(viewLine) || !view.startsWith("export const html=")) throw Error("Unexpected view module");
+const standalone = gate.replace(line, () => sample.slice(7)).replace(viewLine, () => view.replace(/^export const /gm, "const "));
 if (
   /\bimport\b|sb_secret_|BEGIN PRIVATE KEY|eyJ[\w-]{20}|process\.env\.EGER_TEST/.test(
     standalone,

@@ -111,6 +111,30 @@ for (const [label, send] of Object.entries({
     }
   });
 }
+test("shared Explore presentation never leaks through unexpected routes or headers", async () => {
+  for (const path of ["/colleges", "/student", "/api/unknown", "/_next/image", "/_next/static/chunk.js", "/view.generated.mjs", "/.render/college-row.mjs", "/stage.css/", "/%73tage.css", "/?\u005frsc=probe"]) {
+    for (const headers of [{}, {RSC:"1", "x-middleware-subrequest":"proxy"}, {cookie}]) {
+      const response=await handle(make(path,headers),env,mock);
+      assert.ok(response.status>=400, path);
+      assert.doesNotMatch(await response.text(), /college-row|Northfield|Fictional colleges/);
+    }
+  }
+  for (const method of ["HEAD","OPTIONS","PUT","DELETE"]) {
+    const request=new Request(origin+"/", {method,headers:{host:new URL(origin).host,cookie}});
+    const response=await handle(request,env,mock);
+    assert.equal(response.status,405);
+    assert.equal(await response.text(),"");
+  }
+});
+test("shared Explore includes each fictional card, source disclosure and no script or external asset", async () => {
+  const html=await (await handle(make("/",{cookie}),env,mock)).text();
+  assert.equal((html.match(/class="college-row panel"/g)||[]).length,5);
+  for (const name of ["Northfield University","Harbor College","Meadow Institute","Cedar Arts College","Pine Junction University"]) assert.ok(html.includes(name));
+  assert.match(html,/Admission deadline/); assert.match(html,/Aid deadline/); assert.match(html,/International aid eligibility/); assert.match(html,/Fictional example only/);
+  assert.doesNotMatch(html,/<script\b|\sstyle=|\son\w+=|https?:\/\//i);
+  const css=await (await handle(make("/stage.css",{cookie}),env,mock)).text();
+  assert.match(css,/\.college-row/); assert.doesNotMatch(css,/@import\b|url\s*\(/i);
+});
 const body = "password=synthetic-credential&code=123456";
 test("same-origin, exact domain and unique cookie", async () => {
   for (const req of [

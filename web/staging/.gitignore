@@ -1,3 +1,6 @@
 /sample.mjs
 /empty/
 /.netlify/
+
+/.render/
+/view.generated.mjs
