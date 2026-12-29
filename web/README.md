@@ -79,3 +79,7 @@ Open /tests from the preview bar. Compare fictional college rules, then try /tes
 Only the disposable synthetic pilot supports /student/tests. Open a private plan from a guide or the student desk. Save one plan per exam across colleges, update completion or confirm removal. College checklists are separate. No scores, credentials or notes belong in the planner.
 
 See the [staging rehearsal and decision checklist](STAGING.md) for hosted blockers, recovery, mobile checks and the five-person fictional usability protocol.
+
+## Explicit local execution mode
+
+`npm run dev` and `npm start` use a loopback-only launcher that sets `EGER_MODE=local-preview` when no mode was supplied. Direct Next commands require that explicit mode. The launcher binds only to 127.0.0.1; the request Host check is a secondary guard, not proof of network isolation. Tunnels, reverse proxies and public binds are unsupported for local preview. Missing or unknown modes, provider-marked environments, conflicting forwarded hosts and non-loopback hosts fail closed. Isolated-CI authentication still requires the separate CI mode, exact loopback origin and protected credentials. Hosted student auth is not enabled by this guard.

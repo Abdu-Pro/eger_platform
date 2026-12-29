@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
+import { runtimeMode } from "@/domain/runtime-mode";
 import { createClient } from "@supabase/supabase-js";
 import { cycle } from "@/domain/catalog";
 import { currentPublished, type Published } from "@/domain/published";
@@ -11,6 +12,8 @@ const url = "http://127.0.0.1:54321";
 
 export async function config() {
   const env = process.env;
+  const h = await headers();
+  if(runtimeMode(env,h.get("host"),h.get("x-forwarded-host")) !== "isolated-ci") return null;
   const key = env.EGER_TEST_PUBLIC_KEY,
     password = env.EGER_TEST_PASSWORD,
     run = env.EGER_TEST_RUN;

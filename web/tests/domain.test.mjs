@@ -356,3 +356,15 @@ test("reading exports only the public current projection, never private or stale
  const old={...row,funding:{...row.funding,state:"stale",text:"old award"}};
  assert.doesNotMatch(reading([old],true,now),/old award/);
 });
+
+import { runtimeMode } from "../src/domain/runtime-mode.ts";
+test("preview runtime requires explicit loopback mode and rejects hosted or ambiguous origins",()=>{
+  const local={EGER_MODE:"local-preview"};
+  for(const host of ["127.0.0.1:3314","localhost:3000","[::1]:3000"]) assert.equal(runtimeMode(local,host,host),"local-preview");
+  for(const host of [null,"evil.invalid","localhost.evil.invalid","localhost,evil.invalid","127.0.0.1@evil.invalid","127.0.0.1:3314:3315"]) assert.equal(runtimeMode(local,host),"closed");
+  for(const env of [{},{EGER_MODE:"localpreview"},{EGER_MODE:"hosted-stage"},{...local,NETLIFY:"true"},{...local,STAGE_MODE:"disabled"}]) assert.equal(runtimeMode(env,"127.0.0.1:3314"),"closed");
+  assert.equal(runtimeMode(local,"127.0.0.1:3314","public.invalid"),"closed");
+  assert.equal(runtimeMode({EGER_MODE:"isolated-ci",GITHUB_ACTIONS:"true"},"127.0.0.1:3314"),"isolated-ci");
+  assert.equal(runtimeMode({EGER_MODE:"isolated-ci"},"127.0.0.1:3314"),"closed");
+  assert.equal(runtimeMode({EGER_MODE:"isolated-ci",GITHUB_ACTIONS:"true",NETLIFY:"true"},"127.0.0.1:3314"),"closed");
+});
