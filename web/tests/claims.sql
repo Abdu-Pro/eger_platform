@@ -3,7 +3,7 @@ create role anon nologin;
 create role authenticated nologin;
 create schema auth;
 create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
-create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users on delete cascade,created_at timestamptz not null default now());
+create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users on delete cascade,not_after timestamptz,aal text default 'aal2',created_at timestamptz not null default now());
 create function auth.jwt() returns jsonb language sql stable as $$
   select nullif(current_setting('request.jwt.claims',true),'')::jsonb
 $$;

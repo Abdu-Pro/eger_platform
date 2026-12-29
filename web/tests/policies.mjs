@@ -606,6 +606,107 @@ test("pilot stale evidence and a revoked provider session fail closed",async()=>
  assert.equal((await latestPilot()).state,"pending");
 });
 
+// The harness alone issues fixture permits. Application calls run with user grants.
+const act = async (person,d,operation="inspect",expected=null,decisions={},aal="aal2",sid=pilotSessions.get(person))=>
+ (await request(person,"select public.eger_staff_editorial($1,$2,$3,$4,$5) as result",
+ [d.id,operation,expected,JSON.stringify(decisions),"Synthetic decision"],aal,{session_id:sid}))[0].result;
+const permit=(d,scope="fixture",r=reviewer,p=publisher)=>db.query(
+ "insert into eger_private.editorial_permit(draft,scope,editor,reviewer,publisher,fields,expires_at) values($1,$2,$3,$4,$5,array['housing','aid','admission'],now()+interval '1 day')",
+ [d.id,scope,editor,r,p]);
+const fixtureSwitch="insert into eger_private.editorial_switch values ('fixture',now()+interval '2 days')";
+const vote=d=>Object.fromEntries(d.claims.map(c=>[c.key,c.key==="housing"?"verify":"withhold"]));
+const advance=async(actor,d,op,fields={})=>act(actor,d,op,(await act(actor,d)).fingerprint,fields);
+const nextDraft=async revision=>{
+ await pilotSubmit(editor,pilotFixture("conflict",revision));
+ return latestPilot();
+};
+test("editorial access requires the matching revision, gate and three independent enrolled people",async()=>{
+ const d=await nextDraft(14);
+ for(const id of pilotActors)await db.query("insert into eger_private.editorial_identity values($1,$1)",[id]);
+ await deny(db.query("insert into eger_private.editorial_identity values($1,$2)",[alice,reviewer]),"23505");
+ await deny(permit(d));
+ await db.exec(fixtureSwitch);
+ await deny(permit(d,"real"));
+ await deny(permit(d,"fixture",editor));
+ await deny(permit(d,"fixture",reviewer,reviewer));
+ await deny(act(reviewer,d));
+ for(const table of ["identity","switch","permit","events","revoked"]){
+  await deny(request(publisher,"select * from eger_private.editorial_"+table));
+  await deny(request(editor,"delete from eger_private.editorial_"+table));
+ }
+ await deny(request(publisher,"insert into eger_private.editorial_switch values ('real',now())"));
+ await deny(request(editor,"insert into eger_private.editorial_events default values"));
+ await permit(d);
+ for(const who of [null,alice,other])await deny(act(who,d));
+ await deny(act(editor,d,"inspect",null,{},"aal1"));
+ await deny(act(editor,d,"inspect",null,{},"aal2",pilotSessions.get(reviewer)));
+ await db.query("update auth.sessions set not_after=now() where id=$1",[pilotSessions.get(editor)]);
+ await deny(act(editor,d));
+ await db.query("update auth.sessions set not_after=null where id=$1",[pilotSessions.get(editor)]);
+ await deny(advance(reviewer,d,"confirm"));
+ await deny(advance(publisher,d,"authorize"));
+ await deny(act(editor,d,"confirm","bad"),"23505");
+ const saved=await act(editor,d);
+ await advance(editor,d,"confirm");
+ await deny(act(editor,d,"confirm",saved.fingerprint),"23505");
+ await deny(advance(editor,d,"review",vote(d)));
+ await deny(advance(reviewer,d,"review",{}),"23514");
+ for(const key of ["sat","food","tuition","aid","admission","extra"]){
+   await deny(advance(reviewer,d,"review",{...vote(d),[key]:"verify"}),"23514");
+ }
+ await advance(reviewer,d,"review",vote(d));
+ assert.deepEqual((await act(publisher,d)).projection,{});
+ await deny(advance(reviewer,d,"authorize"));
+ await advance(publisher,d,"authorize");
+ assert.deepEqual((await act(reviewer,d)).projection,{housing:12000});
+ await deny(advance(editor,d,"withdraw"));
+ await advance(publisher,d,"withdraw");
+ assert.deepEqual((await act(publisher,d)).projection,{});
+ await deny(advance(publisher,d,"authorize"));
+ await deny(db.query("delete from eger_private.editorial_events where draft=$1",[d.id]));
+ assert.equal((await db.query("select step from eger_private.editorial_events where draft=$1",[d.id])).rows.length,4);
+});
+test("editorial return, supersession and reviewer removal each invalidate advancement",async()=>{
+ const d=await nextDraft(15);
+ await permit(d);
+ await advance(editor,d,"confirm");
+ await advance(reviewer,d,"return");
+ await deny(advance(reviewer,d,"review",vote(d)));
+ const newer=await nextDraft(16);
+ await deny(act(publisher,d),"23505");
+ await permit(newer);
+ await advance(editor,newer,"confirm");
+ await advance(reviewer,newer,"review",vote(newer));
+ await db.query("delete from eger_private.staff where actor=$1",[reviewer]);
+ await deny(act(publisher,newer));
+ await db.query("insert into eger_private.staff values ($1,'reviewer')",[reviewer]);
+ await deny(act(publisher,newer));
+});
+test("prior author, retired scope and expired evidence cannot enter a projection",async()=>{
+ const d=await nextDraft(17);
+ await db.query("update eger_private.staff set duty='reviewer' where actor=$1",[other]);
+ await permit(d,"fixture",other);
+ await deny(act(editor,d));
+ await db.query("update eger_private.staff set duty='editor' where actor=$1",[other]);
+ const d2=await nextDraft(18);
+ await permit(d2);
+ await advance(editor,d2,"confirm");
+ await db.exec("delete from eger_private.editorial_switch");
+ await deny(act(reviewer,d2));
+ await db.exec(fixtureSwitch);
+ await deny(act(reviewer,d2));
+ const f=pilotFixture("conflict",19);
+ const day=new Date(Date.now()-91*86400000).toISOString().slice(0,10);
+ f.source_claims.forEach(c=>c.checked_on=day);
+ await db.transaction(async tx=>{
+   await tx.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:editor,aal:"aal2"})]);
+   await tx.query("insert into eger_private.pilot_drafts(college,cycle,display_name,round,revision,claims,checked_on) values('qa-pilot','Fall 2027','Synthetic Pilot Evidence 19','RD',19,$1,$2)",[JSON.stringify(f.source_claims),day]);
+ });
+ const old=await latestPilot();await permit(old);
+ await deny(act(editor,old));
+ assert.equal((await db.query("select count(*)::int as n from public.eger_catalog where college='qa-pilot'")).rows[0].n,0);
+});
+
 test("role revocation applies to existing verified claims", async () => {
   await db.query("delete from eger_private.staff where actor=$1", [publisher]);
   assert.deepEqual(
