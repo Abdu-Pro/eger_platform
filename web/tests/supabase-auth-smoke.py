@@ -180,6 +180,16 @@ try:
  result=subprocess.run(['node','tests/owner-browser.mjs','--loopback'],env=dict(os.environ,EGER_STAGE_TEST=json.dumps(fixture)))
  if result.returncode: raise SystemExit('Isolated staging journey failed')
  print('PASS: staging RPC anonymous and AAL1 denial, MFA browser and logout',flush=True)
+ # The isolated runner uses only local Mailpit and the ephemeral test service.
+ fixture_email='eger-owner@example.invalid'
+ status,_=call('POST','/auth/v1/signup',body={'email':fixture_email,'password':password})
+ check('loopback enrollment fixture',status in (200,201),status)
+ status,owner=confirm_fixture(fixture_email)
+ check('local test mailbox confirmation',status in (200,201),status)
+ call('POST','/auth/v1/logout?scope=local',owner['access_token'],{})
+ enrollment=dict(uid=owner['user']['id'],password=password,key=key)
+ result=subprocess.run(['node','tests/enroll-owner.mjs','--loopback'],env=dict(os.environ,EGER_ENROLL_TEST=json.dumps(enrollment)))
+ if result.returncode: raise SystemExit('Private enrollment test failed')
 finally:
  server.terminate()
  server.wait(timeout=10)
