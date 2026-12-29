@@ -13,6 +13,8 @@ function enroll(base) {
     factor = "",
     busy = false,
     closed = false;
+  let stage = "Local input",
+    detail = "";
   const deadline = Date.now() + 300000;
   const status = (message) => {
     byId("status").textContent = message;
@@ -25,6 +27,7 @@ function enroll(base) {
   async function api(path, body) {
     if (closed || Date.now() >= deadline) throw Error();
     const requestKey = key;
+    detail = "Network or browser blocked the request. Delivery unconfirmed.";
     const r = await fetch(base + path, {
       method: body ? "POST" : "GET",
       credentials: "omit",
@@ -39,8 +42,11 @@ function enroll(base) {
       },
       body: body ? JSON.stringify(body) : undefined,
     });
+    detail = "HTTP " + r.status + ".";
     if (!r.ok) throw Error();
+    detail = "Unexpected response.";
     const data = await r.json();
+    detail = "Response check failed.";
     if (closed) {
       if (data?.access_token)
         await endSession(requestKey, data.access_token).catch(() =>
@@ -102,7 +108,11 @@ function enroll(base) {
         await fn();
       } catch {
         await finish(
-          "Enrollment stopped. Check sessions and factor state before retrying. No factor was removed.",
+          "Enrollment stopped. " +
+            stage +
+            ". " +
+            detail +
+            " Check sessions and factors before retrying. No factor was removed.",
         );
       } finally {
         busy = false;
@@ -121,16 +131,29 @@ function enroll(base) {
   }
   action("start", async () => {
     key = byId("key").value.trim();
-    uid = byId("uid").value.trim();
+    uid = byId("uid").value.trim().toLowerCase();
     const password = byId("pw").value;
+    const problem = !/^sb_publishable_[\w-]{18,120}$/.test(key)
+      ? "Use the complete publishable key, without quotes or masking."
+      : !uuid.test(uid)
+        ? "Use the fixture user UUID, including hyphens."
+        : password.length < 16 || password.length > 128
+          ? "The fixture password must be 16 to 128 characters. Use the existing password unchanged."
+          : "";
+    if (problem) {
+      key = uid = "";
+      for (const input of document.querySelectorAll("input")) input.value = "";
+      status(
+        "Local input. " +
+          problem +
+          " No request sent. Re-enter the fields here.",
+      );
+      byId("start").disabled = false;
+      byId("key").focus();
+      return;
+    }
     wipe();
-    if (
-      !/^sb_publishable_[\w-]{18,120}$/.test(key) ||
-      !uuid.test(uid) ||
-      password.length < 16 ||
-      password.length > 128
-    )
-      throw Error();
+    stage = "Sign-in";
     status("Checking the synthetic account…");
     const session = await api("/auth/v1/token?grant_type=password", {
       email,
@@ -138,10 +161,15 @@ function enroll(base) {
     });
     token = session.access_token;
     if (!token) throw Error();
+    stage = "Fixture identity";
     identity(session.user);
     const user = await api("/auth/v1/user");
     identity(user);
-    if ((user.factors ?? []).length) throw Error();
+    if ((user.factors ?? []).length) {
+      detail = "Existing factor detected. Do not re-enroll.";
+      throw Error();
+    }
+    stage = "Factor enrollment";
     const enrollment = await api("/auth/v1/factors", {
       factor_type: "totp",
       friendly_name: "EGER staging owner",
@@ -153,6 +181,8 @@ function enroll(base) {
     )
       throw Error();
     factor = enrollment.id;
+    stage = "QR display";
+    detail = "Image could not be displayed.";
     const img = byId("qr");
     img.src =
       "data:image/svg+xml;charset=utf-8," +
@@ -169,19 +199,24 @@ function enroll(base) {
     byId("code").focus();
   });
   action("confirm", async () => {
+    stage = "Code format";
+    detail = "Six digits required.";
     const code = byId("code").value;
     wipe();
     if (!/^\d{6}$/.test(code)) throw Error();
     status("Verifying…");
     const path = "/auth/v1/factors/" + factor;
+    stage = "Authenticator challenge";
     const challenge = await api(path + "/challenge", {});
     if (!uuid.test(challenge.id)) throw Error();
+    stage = "Authenticator verification";
     const verified = await api(path + "/verify", {
       challenge_id: challenge.id,
       code,
     });
     if (!verified.access_token) throw Error();
     token = verified.access_token;
+    stage = "Verified factor check";
     const user = await api("/auth/v1/user");
     identity(user);
     const factors = user.factors;
@@ -257,8 +292,8 @@ export function serve(ref) {
 <p id="status" role="status">Use a private window. Never enter your dashboard password.</p>
 <section id="begin"><label>Publishable key<input id="key" autocomplete="off" spellcheck="false"></label>
 <label>Fixture user UUID<input id="uid" autocomplete="off" spellcheck="false"></label>
-<label>Fixture password<input id="pw" type="password" autocomplete="off" maxlength="128"></label>
-<button id="start">Enroll authenticator</button></section>
+<label>Fixture password<input id="pw" type="password" autocomplete="off" aria-describedby="limits"></label>
+<p id="limits">Use the existing synthetic fixture password (16 to 128 characters). Never pad or change it here.</p><button id="start">Enroll authenticator</button></section>
 <section id="verify" hidden><img width="320" alt="Private authenticator enrollment" id="qr"><label>Six-digit code<input id="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>
 <button id="confirm">Verify and sign out</button></section>
 <button id="cancel">Cancel</button></main><script nonce="${nonce}">(${enroll.toString()})(${JSON.stringify(base)})</script></html>`);

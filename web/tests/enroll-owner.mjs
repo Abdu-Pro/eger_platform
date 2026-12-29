@@ -46,6 +46,7 @@ async function run(mode) {
     logout = false,
     rpc = false,
     unexpected = false;
+  let contacted = false;
   const cors = {
     "access-control-allow-origin": base,
     "access-control-allow-methods": "GET,POST",
@@ -60,8 +61,16 @@ async function run(mode) {
       unexpected = true;
       return route.abort();
     }
+    contacted = true;
     if (req.method() === "OPTIONS")
       return route.fulfill({ status: 204, headers: cors });
+    if (mode === "offline") return route.abort();
+    if (mode === "http")
+      return route.fulfill({
+        status: 401,
+        headers: cors,
+        json: { message: "unsafe provider body" },
+      });
     const path = url.pathname;
     let data;
     try {
@@ -142,11 +151,49 @@ async function run(mode) {
     )
       throw Error();
     step = "input";
+    if (!live && mode === "success") {
+      for (const [field, bad, reason] of [
+        ["key", "redacted", /complete publishable key/],
+        ["uid", "bad", /fixture user UUID/],
+        ["pw", "short", /16 to 128 characters/],
+        ["pw", "p".repeat(129), /16 to 128 characters/],
+      ]) {
+        await page.locator("#key").fill("sb_publishable_" + "x".repeat(26));
+        await page.locator("#uid").fill(id);
+        await page.locator("#pw").fill(fixture.password);
+        await page.locator("#" + field).fill(bad);
+        await page.locator("#start").click();
+        const msg = await page.locator("#status").innerText();
+        if (
+          contacted ||
+          !reason.test(msg) ||
+          !msg.includes("No request sent") ||
+          msg.includes(bad) ||
+          (await page.evaluate(() =>
+            Array.from(document.querySelectorAll("input")).some((x) => x.value),
+          ))
+        )
+          throw Error();
+      }
+    }
     await page.locator("#key").fill("sb_publishable_" + "x".repeat(26));
     await page.locator("#uid").fill(mode === "wrong" ? factor : fixture.uid);
     await page.locator("#pw").fill(fixture.password);
     await page.locator("#start").click();
-    if (mode === "wrong" || mode === "existing") {
+    if (mode === "offline" || mode === "http") {
+      await page.getByText(/Enrollment stopped/).waitFor();
+      const msg = await page.locator("#status").innerText();
+      if (
+        !contacted ||
+        !msg.includes("Sign-in.") ||
+        !msg.includes(mode === "http" ? "HTTP 401" : "Network or browser") ||
+        msg.includes("unsafe provider body") ||
+        msg.includes(fixture.password) ||
+        enrolled ||
+        logout
+      )
+        throw Error();
+    } else if (mode === "wrong" || mode === "existing") {
       await page.getByText(/Enrollment stopped/).waitFor();
       if (enrolled) throw Error();
     } else {
@@ -171,7 +218,7 @@ async function run(mode) {
     }
     step = "cleanup";
     if (
-      !logout ||
+      (!logout && !["offline", "http"].includes(mode)) ||
       unexpected ||
       (await ctx.cookies()).length ||
       (await page.evaluate(
@@ -196,7 +243,7 @@ async function run(mode) {
 try {
   for (const mode of live
     ? ["success"]
-    : ["wrong", "existing", "denied", "success"])
+    : ["wrong", "existing", "denied", "offline", "http", "success"])
     await run(mode);
 } catch {
   console.error("Private enrollment check failed at " + step);
