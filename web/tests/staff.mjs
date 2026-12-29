@@ -285,6 +285,60 @@ try {
   const reviewerId=fixtures.reviewer.id;
   if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(reviewerId))throw Error("Bad synthetic reviewer");
   const dbArgs=["exec","-i","supabase_db_eger-ci-test","psql","-U","postgres","-d","postgres","-At","-v","ON_ERROR_STOP=1"];
+  // Dedicated permit only for this disposable fixture. No real switch or staff changes.
+  const inspect={item:latest6.id,operation:"inspect",expected:null,decisions:{},note:null};
+  const stateOf=async page=>{
+    const response=await rpc(page,"editorial",inspect);
+    if(!response.ok())throw Error("No fixture state");
+    return response.json();
+  };
+  check("editorial default off",await forbidden(await rpc(e,"editorial",inspect)));
+  const people=[fixtures.editor.id,reviewerId,fixtures.publisher.id];
+  if(![...people,latest6.id].every(id=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)))throw Error();
+  const fixtureSQL=sql=>execFileSync("docker", [...dbArgs,"-c",sql],{stdio:"ignore"});
+  fixtureSQL(`begin;
+    insert into eger_private.editorial_switch values('fixture',now()+interval '2 hours');
+    insert into eger_private.editorial_identity select actor,actor from eger_private.staff
+      where actor in ('${people.join("','")}');
+    insert into eger_private.editorial_permit(draft,scope,editor,reviewer,publisher,fields,expires_at)
+      values('${latest6.id}','fixture','${people.join("','")}',array['housing','aid'],now()+interval '1 hour');
+    commit;`);
+  check("editorial anon and student denied",[401,403].includes((await rpc(guest,"editorial",inspect,true)).status())&&await forbidden(await rpc(guest,"editorial",inspect)));
+  const initial=await stateOf(e);
+  check("only fixture current cost eligible",initial.phase==="pending"&&JSON.stringify(initial.allowed)==='["housing"]');
+  const confirmBody={...inspect,operation:"confirm",expected:initial.fingerprint,note:"Synthetic editor attestation"};
+  check("wrong actor cannot confirm",await forbidden(await rpc(r,"editorial",confirmBody)));
+  check("editorial cross-origin mutation blocked",(await post(e,{action:"editorial_confirm",item:latest6.id,fingerprint:initial.fingerprint,note:"Fixture check"},"https://other.invalid")).status()===403);
+  const gateForm=(page,op)=>page.locator('form:has(button[value="editorial_'+op+'"])');
+  async function submitGate(page,op,label){
+    stage="editorial "+op;
+    await gateForm(page,op).locator('textarea[name=note]').fill("Synthetic independent check");
+    await click(page,label);
+  }
+  await e.reload();
+  const privateHeaders=(await e.request.get(base+"/staff/workspace")).headers();
+  check("editorial workspace prevents shared caching",privateHeaders["cache-control"]?.includes("no-store"));
+  await submitGate(e,"confirm","Confirm draft");
+  check("editor confirms exact immutable revision",(await stateOf(e)).phase==="confirmed");
+  check("editorial replay denied",(await rpc(e,"editorial",confirmBody)).status()===409);
+  await r.reload();
+  stage="editorial field review";
+  const selects=gateForm(r,"review").locator("select");
+  check("every claim needs a decision",await selects.count()===latest6.claims.length);
+  for(const field of await selects.all())await field.selectOption((await field.getAttribute("name"))==="field_housing"?"verify":"withhold");
+  await submitGate(r,"review","Record review");
+  const reviewed=await stateOf(p);
+  check("reviewed snapshot withheld until authorized",reviewed.phase==="reviewed"&&reviewed.checks.aid==="withhold"&&Object.keys(reviewed.projection).length===0);
+  await p.reload();
+  await submitGate(p,"authorize","Authorize privately");
+  const authz=await stateOf(p);
+  check("authorization projects only the allowed value",authz.phase==="authorized"&&JSON.stringify(authz.projection)==='{"housing":12000}'&&await visible(p,"Private fields"));
+  check("no public or offline projection",(await entirePublic())===publicBefore&&!/Synthetic Pilot Evidence|qa-pilot/.test(await offline()));
+  const retract={...inspect,operation:"withdraw",expected:authz.fingerprint,note:"Synthetic rollback"};
+  const pair=await Promise.all([rpc(p,"editorial",retract),rpc(p,"editorial",retract)]);
+  check("concurrent withdrawal produces one immutable event",pair.filter(x=>x.ok()).length===1&&pair.filter(x=>x.status()===409).length===1);
+  const afterWithdrawal=await stateOf(r);
+  check("withdrawn private fields disappear",afterWithdrawal.phase==="withdrawn"&&Object.keys(afterWithdrawal.projection).length===0);
   const hold=spawn("docker",dbArgs,{stdio:["pipe","pipe","pipe"]});
   let unlocked=false, output="";
   hold.stderr.resume();

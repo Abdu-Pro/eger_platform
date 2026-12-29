@@ -102,6 +102,21 @@ export async function queue(who: Identity): Promise<Draft[]> {
 }
 export async function staffMutation(who: Identity, body: URLSearchParams) {
   const action = body.get("action");
+  if(action?.startsWith("editorial_")){
+    const operation=action.slice("editorial_".length);
+    const item=body.get("item"), expected=body.get("fingerprint"),note=body.get("note")?.trim();
+    if(!item||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(item)
+      ||!expected||!/^[a-f0-9]{64}$/.test(expected)||!note||note.length<3||note.length>300
+      ||!who.role||!({editor:["confirm"],reviewer:["review","return"],publisher:["authorize","withdraw"]}[who.role].includes(operation)))return false;
+    const decisions:Record<string,string>={};
+    for(const [k,v] of body){
+      if(["item","action","fingerprint","note"].includes(k))continue;
+      if(operation!=="review"||!/^field_[a-z][a-z_]{1,30}$/.test(k)||!["verify","withhold"].includes(v))return false;
+      decisions[k.slice(6)]=v;
+    }
+    const {error}=await who.db.rpc("eger_staff_editorial",{item,operation,expected,decisions,note});
+    return error?.code==="23505"?"stale" as const:!error;
+  }
   if (action === "pilot_approve" || action === "pilot_return" || action === "pilot_rehearse") {
     const item = body.get("item"), note = body.get("note");
     if (!item || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(item)

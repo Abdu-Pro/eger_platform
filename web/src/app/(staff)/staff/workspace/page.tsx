@@ -1,3 +1,4 @@
+import {EditorialGate,type Gate} from "@/features/staff/editorial-gate";
 import { readiness } from "@/domain/readiness";
 import type { PilotDraft } from "@/server/staff";
 import { evidenceFields,isClock,zones } from "@/domain/evidence";
@@ -33,8 +34,13 @@ function ReviewSummary({ draft }: { draft: PilotDraft }) {
 }
 async function PilotPanel({who}: {who: NonNullable<Awaited<ReturnType<typeof staffIdentity>>>}) {
   const drafts=await pilotQueue(who).catch(()=>null);
+  const gates=new Map<string,Gate>();
+  await Promise.all((drafts??[]).filter(d=>d.latest).map(async d=>{
+    const {data,error}=await who.db.rpc("eger_staff_editorial",{item:d.id,operation:"inspect",expected:null,decisions:{},note:null});
+    if(!error&&data?.item===d.id&&Array.isArray(data.allowed)) gates.set(d.id,data);
+  }));
   return <Panel title="Private pilot source drafts">
-    <p className="notice">Private editorial rehearsal. Only the synthetic QA fixture can be reviewed or rehearsed here; real college drafts remain unapproved and cannot be published. Latest three accessible revisions per college and round; older history stays private. Source URLs are plain text and never fetched by the application.</p>
+    <p className="notice">Private workspace. Review controls require a current permit. Synthetic rehearsals are separate. No public delivery. Latest three accessible revisions per college and round; older history stays private. Source URLs are plain text and never fetched by the application.</p>
     {!drafts && <p role="alert">Pilot queue unavailable. Existing editorial work remains available.</p>}
     {drafts?.map(d => <article key={d.id} className="panel stack">
       <h3>{d.display_name}</h3>
@@ -51,7 +57,8 @@ async function PilotPanel({who}: {who: NonNullable<Awaited<ReturnType<typeof sta
         {d.claim_checks?.[c.key] && <p>Review: {d.claim_checks[c.key].verdict === "unresolved" ? "Unresolved" : "Supported as stated; limitations retained"}</p>}
         {d.dispositions?.[c.key] && <p>Private rehearsal: {d.dispositions[c.key].disposition === "withheld" ? "Withheld" : "Candidate only"} - {d.dispositions[c.key].reason}</p>}
       </details>)}
-      {d.can_review && <>
+      {gates.has(d.id) && who.role && <EditorialGate draft={d} gate={gates.get(d.id)!} role={who.role}/>}
+      {!gates.has(d.id) && d.can_review && <>
         {d.fresh && <form method="post" action={api} className="stack">
           <input type="hidden" name="item" value={d.id} />
           <fieldset className="stack">
@@ -68,7 +75,7 @@ async function PilotPanel({who}: {who: NonNullable<Awaited<ReturnType<typeof sta
           <button className="button secondary" name="action" value="pilot_return">Return synthetic draft for correction</button>
         </form>
       </>}
-      {d.can_rehearse && <form method="post" action={api} className="stack">
+      {!gates.has(d.id) && d.can_rehearse && <form method="post" action={api} className="stack">
         <input type="hidden" name="item" value={d.id}/>
         <label><input type="checkbox" name="confirmation" value="PRIVATE QA ONLY" required /> I understand this creates only a private synthetic rehearsal receipt, not a publication.</label>
         <label>Rehearsal reason <textarea name="note" required minLength={3} maxLength={500}/></label>
