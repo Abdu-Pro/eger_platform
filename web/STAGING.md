@@ -74,3 +74,13 @@ No recruitment or invitations. Use the fictional preview in five independent cle
 - [ ] Keep only anonymous rows P1–P5 with time, aid understood, separate deadlines, task completion, unknown interpretation, error and suggested improvement. Clear state between sessions. Pass if at least four independently complete within five minutes and nobody interprets unknown as exclusion or guaranteed aid. Stop on any privacy issue. Correct, rerun and document blockers before a controlled pilot.
 
 Require current evidence review, independent security review with no unresolved critical/high findings, consent and usability results, real-device checks, a hosted rollback drill and owner plus backup sign-off before considering a release candidate. A release still requires explicit approval.
+
+## Five-person pilot addendum · v1
+
+Run the timed baseline above first. Use separate follow-up trials with fictional records, without collecting identities or personal dates.
+
+1. From Discover find two colleges, open My Colleges and resume a checklist. Add two more to comparison. Try a fifth, reorder and remove one, then clear. Verify dates, costs, eligibility and the original task. Ask which claim needs checking and whether tuition includes living costs.
+2. On a physical phone, download the public text file, turn off connectivity and reopen it from Downloads after closing the browser. Find an exam resource, identify when the copy goes stale and explain which actions need a connection. Try refreshing offline, reconnect, replace and remove old copies including Trash.
+3. Repeat with keyboard and screen reader. With consent, use isolated fixtures on a shared test device to confirm a second user cannot see a prior selection or private progress. Public files survive sign-out. Check that nobody mistakes downloaded dates for live advice.
+
+Require four of five unaided successes per scenario. Any private disclosure, misleading eligibility, lost task or inaccessible core action blocks progression. Record follow-up outcomes separately from the five-minute baseline. No private offline storage, queued edits or background sync in v1.

@@ -89,3 +89,11 @@ Recheck both direct API access and rendered pages. Confirm the anonymous project
 Rechecked the npm lock and the seven maintainer feeds listed above. No dependency versions changed and npm audit reported zero known vulnerabilities. The CI stack must still verify the Auth image floor. For each candidate repeat direct owner-isolation, logout, abuse and private-cache tests plus [restore and staging checks](STAGING.md). A clean dependency audit cannot establish hosted safety.
 
 Three local Chrome probes measured the first in-view college heading at 1507, 1604 and 1687 ms under simulated constraints. Timing is advisory. Do not treat loopback as a regional or physical-device result. The disposable restore demonstrated stale data returning from a snapshot and removal before access resumed. No managed backup was taken.
+
+## Public reading boundary · 29 Dec 2026
+
+Rechecked npm audit and GitHub maintainer notices. Next 16.5.3 is beyond GHSA-7v27-pfr2-q832 and GHSA-ccxq-p9j9-rxm5. React 19.3.1 is beyond the affected 19.3.0 RSC family in GHSA-xqc2-xf4c-x3h3. Retain the CI check for Auth 2.200.0 or later in v2 (GHSA-3vm6-7667-4q5h). No dependency updates.
+
+- GET /reading uses the anonymous public catalog only. No query parameters, redirects, HTML, session-based fields or free-form notes. Verify text/plain, no-store and a matching format header before download. Change both version checks and filename when format semantics change. Reject unexpected responses. Confirm sampled accounts receive identical content except timestamps.
+- Refresh must exclude withdrawn profiles, stale facts and private editorial records. Rehearse a failed refresh. Downloaded text has a 24-hour maximum advisory lifetime and cannot be remotely deleted or invalidated. Always recheck online. An OS may retain or back up Downloads. Never add private entries. No service worker, client database or task outbox.
+- [Fetch credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials) · [Object URL lifetime](https://developer.mozilla.org/en-US/docs/Web/API/URL/revokeObjectURL_static) · [OWASP storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html).

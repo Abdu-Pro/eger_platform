@@ -2,6 +2,12 @@
 
 These versions track the internal preview. No GitHub release or tag accompanies this milestone.
 
+## 0.15.0 · Shortlist, comparison and offline reading
+
+- Compare 2–4 distinct current colleges in the order you choose. Review dates, testing, eligibility, cost and coverage separately. Small screens group colleges by requirement.
+- Open My Colleges from Explore. Check status, deadlines and checklists without duplicating saved applications.
+- Download an opt-in public reading copy. No offline private data or task sync.
+
 ## 0.9.0 â€” comprehensive reviewed catalog evidence
 
 - Added a bounded structured fact vocabulary for US annual tuition, living, fees and travel costs; international first-year aid routes, eligibility, distinct coverage, SAT and English requirements. Every known field has a fictional source and individual checked date. Unknown and stale information stays explicit.

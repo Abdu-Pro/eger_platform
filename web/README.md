@@ -2,6 +2,12 @@
 
 This folder contains the Next.js admissions preview. Run the app from `web/`. The static site at the repository root is separate.
 
+## 0.15.0 · Compare, My Colleges and reading offline
+
+Start at Discover and open Colleges. Pick 2–4 different colleges, use Earlier to change their order and Remove or Clear selection to adjust the table. My Colleges opens the same planner as Student desk. A comparison lasts for this tab's navigation only. Preview saves disappear on reload. In isolated tests, the authenticated list **is** the student's existing application list. Removing a comparison choice never removes an application. Use Privacy & data for confirmed plan removal.
+
+In Colleges or Tests, open Offline reading and explicitly download the public text file. Open it in a text reader without a connection. Reconnect to refresh and manually delete obsolete copies, including from Trash. All sample claims are fictional. See [the pilot protocol](STAGING.md).
+
 ## Getting started
 
 Use Node.js 26.15.1 and npm 11.21.3 for the tested configuration. Install from the committed lockfile on a fresh checkout. No environment file, external account or database is needed.

@@ -2,6 +2,12 @@
 
 Base commit `59d947a26317d241dd9b819ea31a69174b23183d`. Development branch `develop/eger-2-foundation`. The application lives under `web/`. Use the [local setup](README.md) to run the preview.
 
+## 0.15.0 · Development checkpoint
+
+Use Node 26.15.1 and the committed lock. In web run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:db`, `npm run test:session`, `npm run build`, then `npm start -- -p 3314`. Open http://127.0.0.1:3314/ and run `npm run test:browser` from a second terminal with Chrome. Use the existing isolated CI workflow for provider, two-student and editorial checks.
+
+Release scope includes 2–4 comparison, My Colleges and public offline reading. Real profiles remain gated by evidence, independent review and publication. Keep private task sync out of v1 pending a dedicated v1.x security review. Next verify the synthetic protocol on real phones before a release decision.
+
 ## Verified on Windows
 
 - Production compilation, static generation, ESLint, TypeScript and four domain tests passed.
