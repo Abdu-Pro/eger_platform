@@ -17,6 +17,7 @@ import {
 } from "@/domain/catalog";
 import { Dates, Award } from "./funding";
 import { Head, Fact, Panel } from "@/components/ui";
+import { CollegeRow } from "@/components/college-row";
 import { usePlan } from "@/components/workspace";
 export function Save({ item }: { item: College }) {
   const { saved, save } = usePlan();
@@ -218,50 +219,18 @@ function Results({
             </p>
           )}
           {rows.map((item) => (
-            <article className="college-row panel" key={item.id}>
-              <div className="initial" aria-hidden>
-                {item.name[0]}
-              </div>
-              <div>
-                <h2>
-                  <Link className="college-title" href={"/colleges/" + item.id}>
-                    {item.name}
-                  </Link>
-                </h2>
-                {item.publication?.stale && (
-                  <p className="notice">Stale record. Verify again.</p>
-                )}
-                <div className="meta">{item.program} · Fall 2027</div>
-                <div className="facts">
-                  <div>
-                    <small>Funding</small>
-                    <Fact value={item.funding} />
-                  </div>
-                  <span>
-                    <small>Admission deadline</small>
-                    {item.facts[2].state === "stale"
-                      ? "Needs fresh review"
-                      : item.facts[2].text}
-                  </span>
-                </div>
-                <div className="facts">
-                  <div>
-                    <small>International aid eligibility</small>
-                    <Fact value={item.facts[6]} />
-                  </div>
-                  <span>
-                    <small>Aid deadline</small>
-                    {item.facts[3].state === "stale"
-                      ? "Needs fresh review"
-                      : item.facts[3].text}
-                  </span>
-                </div>
-              </div>
-              <div className="row-actions">
-                <Save item={item} />
-                <Select item={item} />
-              </div>
-            </article>
+            <CollegeRow
+              key={item.id}
+              name={item.name}
+              title={<Link className="college-title" href={"/colleges/" + item.id}>{item.name}</Link>}
+              program={item.program}
+              stale={item.publication?.stale}
+              funding={<Fact value={item.funding} />}
+              admission={item.facts[2].state === "stale" ? "Needs fresh review" : item.facts[2].text}
+              eligibility={<Fact value={item.facts[6]} />}
+              aid={item.facts[3].state === "stale" ? "Needs fresh review" : item.facts[3].text}
+              actions={<><Save item={item} /><Select item={item} /></>}
+            />
           ))}
         </section>
       </div>

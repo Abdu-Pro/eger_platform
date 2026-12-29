@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FactView } from "./college-row";
 import { evidenceNote, type Datum } from "@/domain/catalog";
 export function Head({
   label,
@@ -39,30 +40,7 @@ export function Panel({
   );
 }
 export function Fact({ value }: { value: Datum }) {
-  const source = value.evidence.status;
-  return (
-    <div className="value">
-      {value.state === "none" && value.text === "Not offered"
-        ? null
-        : value.text + " "}
-      <span className={"badge " + value.state}>
-        {value.state === "none" ? "Not offered" : value.state}
-      </span>
-      <details className="source">
-        <summary>
-          {source === "missing"
-            ? "Source needed"
-            : source === "stale"
-              ? "Stale sample"
-              : "Reviewed sample"}
-        </summary>
-        <p>
-          {evidenceNote(value)} Fictional example only. No official
-          verification.
-        </p>
-      </details>
-    </div>
-  );
+  return <FactView text={value.text} state={value.state} source={value.evidence.status} note={evidenceNote(value)} />;
 }
 export function Preview({ title, copy }: { title: string; copy: string }) {
   return (
