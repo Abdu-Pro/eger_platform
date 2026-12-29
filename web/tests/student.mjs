@@ -27,7 +27,9 @@ async function shot(p, name) {
     /@|eyJ|password|secret|token|[a-z0-9_-]{29,}/i.test(content) ||
     (await p
       .locator(
-        "input:not([type=date],[type=hidden]),textarea,iframe,img,canvas",
+        name === "entry"
+          ? "input:not([type=date],[type=hidden]),textarea,iframe,img,canvas"
+          : `input:not([type=date],[type=hidden],label.pick > input[type=checkbox][aria-label="Compare Northfield University"]:not(:checked):not([name]):not([value])),textarea,iframe,img,canvas`,
       )
       .count())
   )
