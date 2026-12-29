@@ -20,7 +20,12 @@ type Evidence =
 export type Datum = {
   dateISO?: string;
   localTargetDate?: string;
-  clockEvidence?: {source:string;reviewed:string;sourceCycle:string;status:"reviewed"|"stale"};
+  clockEvidence?: {
+    source: string;
+    reviewed: string;
+    sourceCycle: string;
+    status: "reviewed" | "stale";
+  };
   text: string;
   state: "known" | "unknown" | "stale" | "ineligible" | "none";
   evidence: Evidence;
@@ -28,8 +33,15 @@ export type Datum = {
 type Coverage = Record<(typeof costs)[number], Datum>;
 export type College = {
   id: string;
-  publishedCosts?: Record<(typeof costs)[number],Datum>;
-  publication?: { source: string; checkedOn: string; cycle: string; stale: boolean; version: number; withdrawn: boolean };
+  publishedCosts?: Record<(typeof costs)[number], Datum>;
+  publication?: {
+    source: string;
+    checkedOn: string;
+    cycle: string;
+    stale: boolean;
+    version: number;
+    withdrawn: boolean;
+  };
   name: string;
   program: string;
   funding: Datum;
@@ -172,14 +184,28 @@ export const colleges: College[] = [
     ],
   },
   {
-
     id: "pine-junction",
     name: "Pine Junction University",
     program: "Fictional first-year example",
     funding: grant("Need-based aid route"),
     award: "Pine Junction sample grant",
-    coverage: {Tuition:missing,"Living costs":missing,Travel:missing,Fees:missing},
-    facts: [missing,missing,deadline("Admission","2027-01-15"),deadline("Funding","2027-01-05"),rule("Test optional"),rule("IELTS Academic at a test centre only"),grant("International first-year applicants may apply. No award guaranteed.")],
+    coverage: {
+      Tuition: missing,
+      "Living costs": missing,
+      Travel: missing,
+      Fees: missing,
+    },
+    facts: [
+      missing,
+      missing,
+      deadline("Admission", "2027-01-15"),
+      deadline("Funding", "2027-01-05"),
+      rule("Test optional"),
+      rule("IELTS Academic at a test centre only"),
+      grant(
+        "International first-year applicants may apply. No award guaranteed.",
+      ),
+    ],
   },
 ];
 export function evidenceNote(value: Datum) {
@@ -194,7 +220,15 @@ export function evidenceNote(value: Datum) {
     e.reviewed +
     "." +
     (e.status === "stale" ? " Needs fresh review before use." : "") +
-    (value.clockEvidence ? " Closing time source: " + value.clockEvidence.source + " · " + value.clockEvidence.sourceCycle + " · Checked " + value.clockEvidence.reviewed + (value.clockEvidence.status==="stale" ? " (stale)." : ".") : "")
+    (value.clockEvidence
+      ? " Closing time source: " +
+        value.clockEvidence.source +
+        " · " +
+        value.clockEvidence.sourceCycle +
+        " · Checked " +
+        value.clockEvidence.reviewed +
+        (value.clockEvidence.status === "stale" ? " (stale)." : ".")
+      : "")
   );
 }
 export function filter(query: string, status: string, items = colleges) {
@@ -215,7 +249,20 @@ export function toggle(ids: string[], id: string, max = Infinity) {
       ? [...ids, id]
       : ids;
 }
+export const MAX_COMPARE = 4;
+export function eligible({ publication: p }: College) {
+  return !p || (!p.stale && !p.withdrawn && p.cycle === cycle);
+}
 export function pair(ids: string[], items = colleges) {
-  const rows = items.filter((c) => ids.includes(c.id));
-  return ids.length === 2 && rows.length === 2 ? rows : [];
+  if (
+    ids.length < 2 ||
+    ids.length > MAX_COMPARE ||
+    new Set(ids).size !== ids.length
+  )
+    return [];
+  const available = items.filter(eligible);
+  const rows = ids.flatMap((id) => available.filter((item) => item.id === id));
+  return rows.length === ids.length && rows.every((row, i) => row.id === ids[i])
+    ? rows
+    : [];
 }

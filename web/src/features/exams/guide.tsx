@@ -11,78 +11,8 @@ import {
 import { Nav, Choices, Decisions, blank } from "./shared";
 import { Editor } from "./editor";
 
-const pathways = {
-  sat: [
-    "College Board",
-    "Work on algebra, advanced math, data analysis or geometry. For reading and writing, start with evidence, structure, expression or conventions.",
-    "Use a phone to review a lesson. For Bluebook practice and test day, arrange an approved device. Ask about lending at least 30 days ahead. Approval and local seats are uncertain.",
-    [
-      [1, "Free Khan Academy lessons"],
-      [2, "Student Question Bank"],
-      [3, "Bluebook full practice"],
-      [8, "Approved devices"],
-      [9, "Device lending"],
-      [7, "Find a centre"],
-    ],
-  ],
-  toefl: [
-    "ETS",
-    "Try a free TestReady activity. Listen for the main point and summarize it aloud, then check the detail you missed.",
-    "Check centre vs Home Edition acceptance and technical requirements. ETS introduced a 1–6 scale in 2026. Keep the exact scale the college names, including older 0–120 requirements. Ask before interpreting a threshold.",
-    [
-      [12, "TOEFL preparation"],
-      [13, "Testing options"],
-      [23, "Score scales"],
-      [25, "Delivery"],
-    ],
-  ],
-  ielts: [
-    "IELTS",
-    "Choose a free Academic sample. Outline a response to a chart, then check whether you described the main change accurately.",
-    "Confirm Academic rather than General Training, and ask which delivery formats count. Verify Ethiopia centre, ID, availability and fees with the operator.",
-    [
-      [15, "Free Academic samples"],
-      [14, "Academic format"],
-      [16, "Ethiopia centre search"],
-      [18, "Sending results"],
-    ],
-  ],
-  det: [
-    "Duolingo",
-    "Use the free practice test to learn the format. Review one response for clarity and practice explaining an idea aloud.",
-    "Check a compatible computer, camera and microphone, phone camera, quiet room, ID and reliable connection. A directory listing alone cannot establish college acceptance.",
-    [
-      [19, "Free readiness practice"],
-      [20, "How practice works"],
-      [21, "Test rules"],
-      [22, "Institution directory"],
-    ],
-  ],
-} as const;
-const urls: Record<number, string> = {
-  "1": "https://satsuite.collegeboard.org/practice/khan-academy",
-  "2": "https://satsuite.collegeboard.org/practice/student-question-bank",
-  "3": "https://satsuite.collegeboard.org/practice/practice-tests/bluebook",
-  "5": "https://satsuite.collegeboard.org/sat/registration/international-testing/fees",
-  "6": "https://satsuite.collegeboard.org/sat/registration/fee-waivers/fee-waiver-eligibility",
-  "7": "https://satsuite.collegeboard.org/sat/test-center-search",
-  "8": "https://bluebook.collegeboard.org/students/prepare-your-device/approved-devices",
-  "9": "https://satsuite.collegeboard.org/sat/device-lending",
-  "10": "https://satsuite.collegeboard.org/sat/dates-deadlines",
-  "11": "https://satsuite.collegeboard.org/scores/score-release-dates",
-  "12": "https://www.ets.org/toefl/test-takers/ibt/prepare.html",
-  "13": "https://www.ets.org/toefl/test-takers/ibt/about/testing-options.html",
-  "14": "https://ielts.org/take-a-test/test-types/ielts-academic-test",
-  "15": "https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test",
-  "16": "https://ielts.org/test-centres?city=all&country=eth&expanded=true",
-  "18": "https://ielts.org/take-a-test/your-results/getting-and-sharing-your-results",
-  "19": "https://www.englishtest.duolingo.com/en/readiness",
-  "20": "https://blog.englishtest.duolingo.com/duolingo-english-test-sample-test/",
-  "21": "https://testcenter.zendesk.com/hc/en-us/articles/360052828331-Test-Policies-Rules-and-Requirements/",
-  "22": "https://www.englishtest.duolingo.com/test_takers/accepting_institutions",
-  "23": "https://www.ets.org/toefl/test-takers/ibt/scores/understand-scores.html",
-  "25": "https://www.ets.org/toefl/test-takers/ibt/scores/get-scores.html",
-};
+import {pathways,urls} from "@/domain/resources";
+import {Reading} from "@/features/public/reading";
 function Source({ id, label }: { id: number; label: string }) {
   return (
     <a href={urls[id]} rel="noreferrer" referrerPolicy="no-referrer">
@@ -146,6 +76,7 @@ export async function Hub() {
         copy="Compare college rules, choose free practice and set one action you can finish this week."
       />
       <Nav />
+      <Reading/>
       <div className="exam-grid">
         <article>
           <h2>Do I need the SAT?</h2>
@@ -183,6 +114,7 @@ export function Guide({ exam }: { exam: Exam }) {
         copy="Check the accepted format and score receipt rule with each college before you pay."
       />
       <Nav />
+      <Reading/>
       <Choices selected={exam} />
       {exam !== "sat" && (
         <p>

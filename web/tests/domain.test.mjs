@@ -22,16 +22,23 @@ test("unknown is distinct from absent or excluded", () => {
   assert.equal(filter(" DATA ", "")[0].id, "harbor");
   assert.deepEqual(filter("ZZZ", ""), []);
 });
-test("exactly two distinct existing records", () => {
+test("two to four eligible records in selection order", () => {
   const ids = ["northfield", "harbor"];
   assert.deepEqual(toggle(ids, "cedar", 2), ids);
   assert.equal(pair(ids).length, 2);
+  for(const n of [3,4]){
+    const order=colleges.slice(0,n).reverse();
+    assert.deepEqual(pair(order.map(c=>c.id)),order);
+  }
+  for(const flags of [{stale:true},{withdrawn:true},{cycle:"Other"}]){
+    assert.deepEqual(pair(ids,[{...colleges[0],publication:{cycle,...flags}},colleges[1]]),[]);
+  }
   for (const bad of [
     [],
     ["northfield"],
     ["harbor", "harbor"],
     ["cedar", "invalid"],
-    [...ids, "cedar"],
+    colleges.map(c=>c.id),
   ])
     assert.deepEqual(pair(bad), []);
 });
@@ -332,4 +339,20 @@ test("aid process conflicts and unknown English rules stay unresolved", () => {
   assert.ok(result.holds.includes("aid_process conflict"));
   assert.ok(result.holds.includes("english needs verification"));
   assert.ok(result.unknown.includes("english"));
+});
+
+import {reading} from "../src/domain/reading.ts";
+test("reading exports only the public current projection, never private or stale fields",()=>{
+ const now=new Date("2026-12-29T11:00:00Z");
+ const row={...colleges[0],name:"Sample\nName",notes:"private-note",publication:{cycle,version:1,checkedOn:"2026-12-01",source:"hidden-source"}};
+ const stale={...row,name:"old college",publication:{...row.publication,stale:true}};
+ const copy=reading([row,stale,{...row,name:"withdrawn",publication:{...row.publication,withdrawn:true}},colleges[1]],true,now);
+ assert.match(copy,/Sample Name/);
+ assert.match(copy,/2026-12-30T11:00/);
+ assert.doesNotMatch(copy,/private-note|hidden-source|old college|withdrawn|Harbor College/);
+ assert.doesNotMatch(reading([row],false,now),/Sample Name/);
+ const clock={...row,funding:{...row.funding,text:"old closing time",clockEvidence:{status:"reviewed",sourceCycle:"prior"}}};
+ assert.doesNotMatch(reading([clock],true,now),/old closing time/);
+ const old={...row,funding:{...row.funding,state:"stale",text:"old award"}};
+ assert.doesNotMatch(reading([old],true,now),/old award/);
 });
