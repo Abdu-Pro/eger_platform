@@ -1,3 +1,4 @@
+import { guardPage } from "@/server/owner-access";
 import { Select, Tray } from "@/features/public/catalog";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -21,6 +22,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ state?: string }>;
 }) {
+  await guardPage("/student");
   const c = await config();
   if (!c)
     return (

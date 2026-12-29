@@ -1,3 +1,4 @@
+import { guardPage } from "@/server/owner-access";
 import "@/features/student/planner.css";
 import { Head, Panel, Preview } from "@/components/ui";
 import { config, session } from "@/server/student";
@@ -7,6 +8,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ state?: string }>;
 }) {
+  await guardPage("/sign-in");
   const c = await config();
   if (!c)
     return (

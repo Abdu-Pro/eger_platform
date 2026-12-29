@@ -1,3 +1,4 @@
+import { guardPage } from "@/server/owner-access";
 import { Profile } from "@/features/public/catalog";
 import { catalog } from "@/server/catalog";
 import { notFound } from "next/navigation";
@@ -8,6 +9,7 @@ export default async function Page({
   params: Promise<{ slug: string }>;
 }) {
   const key = (await params).slug;
+  await guardPage("/colleges/"+key);
   const {items} = await catalog();
   const item = items.find((c) => c.id === key);
   if (!item) notFound();

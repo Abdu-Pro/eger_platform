@@ -1,3 +1,4 @@
+import { guardPage } from "@/server/owner-access";
 import { redirect } from "next/navigation";
 import { Head, Panel } from "@/components/ui";
 import { config, session } from "@/server/student";
@@ -6,6 +7,7 @@ import "@/features/student/planner.css";
 
 export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
+  await guardPage("/student/privacy");
   const c = await config();
   if (!c) return <Head label="Privacy preview" title="Private controls unavailable" copy="No private connection is configured." />;
   const who = await session(c).catch(() => undefined);

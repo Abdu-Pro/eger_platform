@@ -1,3 +1,4 @@
+import { guardPage } from "@/server/owner-access";
 import {EditorialGate,type Gate} from "@/features/staff/editorial-gate";
 import { readiness } from "@/domain/readiness";
 import type { PilotDraft } from "@/server/staff";
@@ -99,6 +100,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ state?: string }>;
 }) {
+  await guardPage("/staff/workspace");
   const c = await config();
   if (!c)
     return (

@@ -1,3 +1,4 @@
+import { guardPage } from "@/server/owner-access";
 import { config, session, plans, published } from "@/server/student";
 import {
   actions,
@@ -15,6 +16,7 @@ export default async function ExamDesk({
 }: {
   searchParams: Promise<{ exam?: string; state?: string }>;
 }) {
+  await guardPage("/student/tests");
   const { exam, state } = await searchParams;
   const selected = isExam(exam) ? exam : "sat";
   const c = await config();

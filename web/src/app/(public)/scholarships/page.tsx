@@ -1,8 +1,10 @@
+import { guardPage } from "@/server/owner-access";
 import { Head } from "@/components/ui";
 import { cycle } from "@/domain/catalog";
 import { catalog } from "@/server/catalog";
 import { Award } from "@/features/public/funding";
 export default async function Page() {
+  await guardPage("/scholarships");
   const {items} = await catalog();
   return (
     <>

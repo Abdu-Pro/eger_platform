@@ -1,6 +1,8 @@
+import { guardPage } from "@/server/owner-access";
 import Link from "next/link";
 import { Head } from "@/components/ui";
-export default function Page() {
+export default async function Page() {
+  await guardPage("/admissions");
   return (
     <>
       <Head

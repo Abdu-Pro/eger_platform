@@ -1,3 +1,4 @@
+import { guardPage } from "@/server/owner-access";
 import { Head, Panel } from "@/components/ui";
 import { config, session } from "@/server/student";
 import { Controls } from "./controls";
@@ -8,6 +9,7 @@ export default async function Account({
 }: {
   searchParams: Promise<{ state?: string }>;
 }) {
+  await guardPage("/account");
   const c = await config();
   if (!c)
     return (

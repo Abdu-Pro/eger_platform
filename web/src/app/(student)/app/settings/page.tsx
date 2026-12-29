@@ -1,5 +1,7 @@
+import { guardPage } from "@/server/owner-access";
 import { Preview } from "@/components/ui";
-export default function Page() {
+export default async function Page() {
+  await guardPage("/app/settings");
   return (
     <Preview
       title="Privacy and appearance"

@@ -1,8 +1,10 @@
+import { guardPage } from "@/server/owner-access";
 import Link from "next/link";
 import { Head, Panel } from "@/components/ui";
 import Search from "next/form";
 import { config } from "@/server/student";
 export default async function Discover() {
+  await guardPage("/");
   const desk = (await config()) ? "/student" : "/app/colleges";
   return (
     <>
