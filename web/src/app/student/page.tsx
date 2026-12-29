@@ -1,3 +1,5 @@
+import { Select, Tray } from "@/features/public/catalog";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Head, Panel, Fact } from "@/components/ui";
 import { config, session, plans, published } from "@/server/student";
@@ -30,7 +32,9 @@ export default async function Page({
     );
   const who = await session(c).catch(() => undefined);
   if (who === null) redirect("/sign-in?state=expired");
-  const data = who && (await Promise.all([plans(who),published(who.db)]).catch(() => undefined));
+  const data =
+    who &&
+    (await Promise.all([plans(who), published(who.db)]).catch(() => undefined));
   if (!who || !data)
     return (
       <Panel title="Could not load saved plans">
@@ -40,9 +44,14 @@ export default async function Page({
         <Exit />
       </Panel>
     );
-  const [saved,colleges] = data;
+  const [saved, colleges] = data;
   const { state } = await searchParams;
-  const available = colleges.filter((i) => !i.publication?.stale && !i.publication?.withdrawn && !saved.some((p) => p.id === i.id));
+  const available = colleges.filter(
+    (i) =>
+      !i.publication?.stale &&
+      !i.publication?.withdrawn &&
+      !saved.some((p) => p.id === i.id),
+  );
   return (
     <div className="planner">
       <Head
@@ -55,7 +64,12 @@ export default async function Page({
       >
         <Exit />
       </Head>
-      <a className="button primary" href="/student/tests">My exam plans</a>{" "}<a className="button secondary" href="/student/privacy">Privacy &amp; data</a>
+      <a className="button primary" href="/student/tests">
+        My exam plans
+      </a>{" "}
+      <a className="button secondary" href="/student/privacy">
+        Privacy &amp; data
+      </a>
       {who.label === "c" && (
         <a className="button secondary" href="/account">
           Account security
@@ -68,6 +82,36 @@ export default async function Page({
             : "Save failed. Check the plan below and try again."}
         </p>
       )}
+      <h2>My Colleges</h2>
+      <Link href="/colleges" className="button secondary">
+        Explore colleges
+      </Link>
+      <Tray items={colleges.filter((i) => !i.publication?.withdrawn)} />
+      {saved.map((plan) => {
+        const item = colleges.find((i) => i.id === plan.id);
+        if (!item) return null;
+        return (
+          <article key={item.id} className="short-row">
+            <div>
+              <strong>
+                {item.name} · {summary(item, plan).status}
+              </strong>
+              {item.publication?.withdrawn || item.publication?.stale ? (
+                <p>Recheck dates with the college</p>
+              ) : (
+                <>
+                  <div>Admission · {item.facts[2].text}</div>
+                  <div>Aid · {item.facts[3].text}</div>
+                </>
+              )}
+            </div>
+            <Select item={item} />
+            <a className="button secondary" href={"#checklist-" + item.id}>
+              Open checklist
+            </a>
+          </article>
+        );
+      })}
       {!saved.length && (
         <p className="notice">
           No applications yet. Save a college to start your checklist.
@@ -75,17 +119,30 @@ export default async function Page({
       )}
       {saved.map((plan) => {
         const item = colleges.find((i) => i.id === plan.id);
-        if (!item) return <Panel key={plan.id} title={plan.id}><p>Published details unavailable. Your saved records remain in Privacy &amp; data.</p></Panel>;
+        if (!item)
+          return (
+            <Panel key={plan.id} title={plan.id}>
+              <p>
+                Published details unavailable. Your saved records remain in
+                Privacy &amp; data.
+              </p>
+            </Panel>
+          );
         const progress = summary(item, plan);
         return (
-          <section key={item.id}>
+          <section key={item.id} id={"checklist-" + item.id} tabIndex={-1}>
             <div className="plan-summary">
               <h2>{item.name}</h2>
               <strong>
                 {progress.count} of {progress.total} tasks · {progress.status}
               </strong>
             </div>
-            {item.publication?.withdrawn && <p className="notice" role="status">College information withdrawn. Your private tasks and targets remain available; verify requirements independently.</p>}
+            {item.publication?.withdrawn && (
+              <p className="notice" role="status">
+                College information withdrawn. Your private tasks and targets
+                remain available; verify requirements independently.
+              </p>
+            )}
             <progress
               aria-label={item.name + " progress"}
               max={progress.total}
@@ -135,7 +192,13 @@ export default async function Page({
                         >
                           {fields}
                           <input type="hidden" name="task" value={t.key} />
-                          <span>{t.label}<small className="meta"><br/>{t.hint}</small></span>
+                          <span>
+                            {t.label}
+                            <small className="meta">
+                              <br />
+                              {t.hint}
+                            </small>
+                          </span>
                           <button
                             className={
                               "button " + (done ? "secondary" : "primary")

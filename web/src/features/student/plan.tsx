@@ -1,4 +1,5 @@
 "use client";
+import { Select, Tray } from "@/features/public/catalog";
 import "./planner.css";
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -74,7 +75,76 @@ export function Plan() {
         Opening a checklist starts one plan per college for {cycle}. Removing a
         saved college keeps its plan. No account or application submission.
       </p>
+      <h2>My Colleges</h2>
+      <Tray items={colleges} />
       <div role="status">{message}</div>
+      <section className="panel app-list">
+        <div className="panelhead">
+          <h2>Saved shortlist ({saved.length})</h2>
+        </div>
+        {!saved.length && (
+          <div className="panelbody">
+            <p>No saved colleges yet. Choose Save in Explore.</p>
+            <Link className="button secondary" href="/colleges">
+              Explore colleges
+            </Link>
+          </div>
+        )}
+        {colleges
+          .filter((c) => saved.includes(c.id))
+          .map((item) => (
+            <article
+              key={item.id}
+              className="short-row"
+              aria-label={item.name + " shortlist"}
+            >
+              <div>
+                <div className="kicker">{cycle}</div>
+                <h3>{item.name}</h3>
+                <p className="meta">{item.program}</p>
+                <strong>
+                  {plans.find((p) => p.id === item.id)
+                    ? summary(
+                        item,
+                        plans.find((p) => p.id === item.id)!,
+                      ).status
+                    : "Shortlisted"}
+                </strong>
+                <div>Admission · {item.facts[2].text}</div>
+                <div>Aid · {item.facts[3].text}</div>
+                <Select item={item} />
+              </div>
+              <div className="plan-actions">
+                <Link
+                  className="button secondary"
+                  href={"/colleges/" + item.id}
+                >
+                  View profile
+                </Link>
+                {records.includes(item) ? (
+                  <Link
+                    className="button secondary"
+                    href={"/app/applications/" + item.id}
+                  >
+                    Resume checklist
+                  </Link>
+                ) : (
+                  <Open item={item} />
+                )}
+                <button
+                  className="button secondary"
+                  onClick={() => {
+                    save(item.id);
+                    announce(item.name + " removed from shortlist.");
+                    heading.current?.focus();
+                  }}
+                >
+                  Remove from shortlist
+                </button>
+              </div>
+            </article>
+          ))}
+      </section>
       <section className="panel app-list">
         <div className="panelhead">
           <h2 ref={heading} tabIndex={-1}>
@@ -128,57 +198,6 @@ export function Plan() {
             </article>
           );
         })}
-      </section>
-      <section className="panel app-list">
-        <div className="panelhead">
-          <h2>Saved shortlist ({saved.length})</h2>
-        </div>
-        {!saved.length && (
-          <div className="panelbody">
-            <p>No saved colleges yet. Choose Save in Explore.</p>
-            <Link className="button secondary" href="/colleges">
-              Explore colleges
-            </Link>
-          </div>
-        )}
-        {colleges
-          .filter((c) => saved.includes(c.id))
-          .map((item) => (
-            <article
-              key={item.id}
-              className="short-row"
-              aria-label={item.name + " shortlist"}
-            >
-              <div>
-                <div className="kicker">{cycle}</div>
-                <h3>{item.name}</h3>
-                <p className="meta">{item.program}</p>
-              </div>
-              <div className="plan-actions">
-                <Link
-                  className="button secondary"
-                  href={"/colleges/" + item.id}
-                >
-                  View profile
-                </Link>
-                {records.includes(item) ? (
-                  <span className="badge review">In plan</span>
-                ) : (
-                  <Open item={item} />
-                )}
-                <button
-                  className="button secondary"
-                  onClick={() => {
-                    save(item.id);
-                    announce(item.name + " removed from shortlist.");
-                    heading.current?.focus();
-                  }}
-                >
-                  Remove from shortlist
-                </button>
-              </div>
-            </article>
-          ))}
       </section>
       <dialog
         ref={dialog}

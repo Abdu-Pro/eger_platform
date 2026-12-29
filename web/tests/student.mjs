@@ -193,6 +193,24 @@ try {
   check("B reopens task", await text(b, "0 of 6 tasks"));
   await a.reload();
   check("B writes isolated", await text(a, "1 of 6 tasks"));
+  async function publicFile(page){
+    const response=await page.request.get(base+"/reading");
+    if(response.status()!==200 || !response.headers()["cache-control"]?.includes("no-store") || response.headers()["set-cookie"])throw Error();
+    return (await response.text()).split("\n").filter(line=>!line.startsWith("Generated UTC ")&&!line.startsWith("STALE after ")).join("\n");
+  }
+  const snapshot=await publicFile(a);
+  check("public file shared across accounts excludes personal plans",snapshot===await publicFile(b) && snapshot.includes("Northfield University")&&!/Student [AB]|1 of 6 tasks|Verify English requirements|eger-test|eyJ|@|Synthetic Pilot Evidence/.test(snapshot));
+  await a.getByRole("checkbox",{name:"Compare Northfield University"}).check();
+  check("second student has independent comparison",!(await b.getByRole("checkbox",{name:"Compare Northfield University"}).isChecked()));
+  await a.getByRole("link",{name:"Explore colleges",exact:true}).click();
+  await a.getByRole("checkbox",{name:"Compare Harbor College"}).check();
+  await a.getByRole("link",{name:"Compare two →"}).click();
+  await a.locator("table").waitFor();
+  check("student list carries selection into public comparison",await a.locator("thead h2").count()===2);
+  await a.getByRole("button",{name:"Clear selection"}).click();
+  await a.getByRole("link",{name:"View my plan →"}).click();
+  await a.getByLabel("Admission target").waitFor();
+  check("clearing comparison preserves private task and date",await text(a,"1 of 6 tasks") && await a.getByLabel("Admission target").inputValue()==="2027-01-10");
   const examUrl=base+"/api/exams";
   const example={exam:"sat",target:"2027-03-06",minutes:"180",step:"verify",due:"2027-01-02",done:"no"};
   const examPost=(page,form,origin=base)=>page.request.post(examUrl,{form,headers:{origin},maxRedirects:0});
@@ -252,13 +270,19 @@ try {
     (await post(a, { action: "logout" }, "https://other.invalid")).status() ===
       403,
   );
+  await a.getByRole("checkbox",{name:"Compare Northfield University"}).check();
   await click(a, "Sign out");
+  check("same public download after logout",snapshot===await publicFile(a));
+
   check(
     "confirmed logout",
     (await text(a, "Signed out.")) &&
       (await a.request.get(api)).status() === 401,
   );
   await a.goto(base + "/student");
+  await a.goto(base+"/colleges");
+  check("logout clears in-memory comparison",!(await a.getByRole("checkbox",{name:"Compare Northfield University"}).isChecked()));
+  await a.goto(base+"/student");
   check("signed out exam mutation denied",(await examPost(a,example)).status()===401);
   const revokedExam=await a.request.get(examRest,{headers:aHeaders});
   check("revoked token cannot read exam rows",[401,403].includes(revokedExam.status())||(revokedExam.ok()&&(await revokedExam.json()).length===0));

@@ -8,13 +8,14 @@ import {
 } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { toggle } from "@/domain/catalog";
+import { MAX_COMPARE, toggle } from "@/domain/catalog";
 
 import { update, type Application, type Action } from "@/domain/planner";
 type Plan = {
   saved: string[];
   selected: string[];
   save: (id: string) => void;
+  setComparison: (ids: string[]) => void;
   select: (id: string) => void;
   plans: Application[];
   dispatch: React.Dispatch<Action>;
@@ -46,7 +47,13 @@ function Brand() {
     </Link>
   );
 }
-function Navigation({ mobile = false, connected=false }: { mobile?: boolean; connected?:boolean }) {
+function Navigation({
+  mobile = false,
+  connected = false,
+}: {
+  mobile?: boolean;
+  connected?: boolean;
+}) {
   const path = usePathname();
   return (
     <nav
@@ -55,7 +62,7 @@ function Navigation({ mobile = false, connected=false }: { mobile?: boolean; con
     >
       {links.slice(0, mobile ? 6 : 4).map(([url, label]) => (
         <Link
-          href={connected && url==="/app/colleges" ? "/student" : url}
+          href={connected && url === "/app/colleges" ? "/student" : url}
           key={url}
           aria-current={path === url ? "page" : undefined}
         >
@@ -65,7 +72,13 @@ function Navigation({ mobile = false, connected=false }: { mobile?: boolean; con
     </nav>
   );
 }
-export function Workspace({ children, connected = false }: { children: React.ReactNode; connected?:boolean }) {
+export function Workspace({
+  children,
+  connected = false,
+}: {
+  children: React.ReactNode;
+  connected?: boolean;
+}) {
   const path = usePathname(),
     student = path.startsWith("/app/"),
     staff = path.startsWith("/staff/");
@@ -105,11 +118,18 @@ export function Workspace({ children, connected = false }: { children: React.Rea
         {children}
       </main>
       <p className="bottom-note">
-        {path === "/account" || path === "/student" || path === "/sign-in" || path === "/staff/workspace" || path === "/student/tests" || path === "/student/privacy" ? (
+        {path === "/account" ||
+        path === "/student" ||
+        path === "/sign-in" ||
+        path === "/staff/workspace" ||
+        path === "/student/tests" ||
+        path === "/student/privacy" ? (
           "Fictional accounts only in isolated tests. No submissions."
         ) : (
           <>
-            {connected && !student && !staff ? "Fictional reviewed catalog only. No submissions. Use the isolated student desk to save a plan." : "Fictional Fall 2027 records only. No accounts, submissions or storage. Refresh clears this preview."}
+            {connected && !student && !staff
+              ? "Fictional reviewed catalog only. No submissions. Use the isolated student desk to save a plan."
+              : "Fictional Fall 2027 records only. No accounts, submissions or saved progress after reload. Refresh clears this preview."}
           </>
         )}
       </p>
@@ -123,14 +143,27 @@ export function Workspace({ children, connected = false }: { children: React.Rea
         plans,
         dispatch,
         save: (id) => setSaved((s) => toggle(s, id)),
-        select: (id) => setSelected((s) => !/^[a-z][a-z0-9-]{1,55}$/.test(id) ? s : s.includes(id) ? s.filter(x=>x!==id) : s.length<2 ? [...s,id] : s),
+        setComparison: setSelected,
+        select: (id) =>
+          setSelected((s) =>
+            !/^[a-z][a-z0-9-]{1,55}$/.test(id)
+              ? s
+              : s.includes(id)
+                ? s.filter((x) => x !== id)
+                : s.length < MAX_COMPARE
+                  ? [...s, id]
+                  : s,
+          ),
       }}
     >
       <a className="skip" href="#public-content">
         Skip to content
       </a>
       <div className="preview">
-        <strong>STUDIO / 04.4</strong> {connected ? "Isolated fictional catalog" : "Fictional preview · local only"}{" "}
+        <strong>STUDIO / 04.4</strong>{" "}
+        {connected
+          ? "Isolated fictional catalog"
+          : "Fictional preview · local only"}{" "}
         <Link href="/">Discover</Link>
         <Link href="/tests">Tests</Link> <Link href="/sign-in">Account</Link>
         <Link href="/staff/content">Staff preview</Link>
@@ -165,7 +198,10 @@ export function Workspace({ children, connected = false }: { children: React.Rea
               <div className="top-actions">
                 {appearance}
                 {!staff && (
-                  <Link className="button dark" href={connected ? "/student" : "/app/colleges"}>
+                  <Link
+                    className="button dark"
+                    href={connected ? "/student" : "/app/colleges"}
+                  >
                     Student desk ↗
                   </Link>
                 )}

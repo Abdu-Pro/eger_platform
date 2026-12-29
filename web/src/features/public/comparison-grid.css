@@ -1,0 +1,140 @@
+.cg {
+  --cg-bg: var(--white, Canvas);
+  --cg-ink: var(--ink, CanvasText);
+  --cg-line: var(--line, GrayText);
+  max-width: 100%;
+  margin-block: 1rem;
+  overflow-x: auto;
+  scroll-padding-left: 11rem;
+  color: var(--cg-ink);
+  background: var(--cg-bg);
+}
+.cg:focus-visible {
+  outline: 3px solid var(--focus, Highlight);
+  outline-offset: 2px;
+}
+.cg-table {
+  width: 100%;
+  min-width: calc(11rem + var(--cg-cols) * 13rem);
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.cg-table th,
+.cg-table td {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--cg-line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.cg-table h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+.cg-table .cg-corner,
+.cg-table tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 11rem;
+  background: var(--cg-bg);
+  border-right: 1px solid var(--cg-line);
+}
+.cg-school {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .cg {
+    overflow: visible;
+  }
+  .cg-table,
+  .cg-table thead,
+  .cg-table tbody,
+  .cg-table tr,
+  .cg-table th,
+  .cg-table td {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+  .cg-table th,
+  .cg-table td {
+    padding: 0.625rem 0.5rem;
+    font-size: max(1rem, 14px);
+  }
+  .cg-table .cg-corner {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .cg-table tbody th {
+    position: static;
+    border-right: 0;
+    border-bottom: 2px solid var(--cg-ink);
+    margin-top: 1rem;
+    font-size: 1.1rem;
+  }
+  .cg-school {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-weight: 700;
+  }
+}
+
+.choice-box {
+  background: var(--soft);
+  color: var(--ink);
+  padding: 1rem;
+  border-radius: 16px;
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+.choice-controls,
+.choices,
+.choices li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.choice-controls {
+  justify-content: space-between;
+}
+.choices {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+.choices li {
+  background: var(--white);
+  padding: 0 0.6rem;
+  border-radius: 12px;
+  max-width: 100%;
+  gap: 0.25rem;
+}
+.choices button {
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  min-height: 44px;
+  cursor: pointer;
+}
+.choices span {
+  font-weight: 600;
+}
+@media (max-width: 550px) {
+  .choices li {
+    width: 100%;
+  }
+  .choices span {
+    flex: 1;
+    min-width: 6rem;
+  }
+}

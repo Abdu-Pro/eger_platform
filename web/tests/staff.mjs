@@ -272,6 +272,8 @@ try {
   await click(p,"Rehearse private promotion");
   const done=await newest();
   check("publisher rehearses only the private approved revision via browser",done.state==="rehearsed" && done.dispositions.aid.disposition==="withheld" && done.dispositions.tuition.disposition==="withheld" && done.dispositions.housing.disposition==="candidate_only");
+  const offline=async()=>{const r=await guest.request.get(base+"/reading");if(!r.ok())throw Error();return r.text()};
+  check("unpublished pilot absent from reading",!(/Synthetic Pilot Evidence|qa-pilot/.test(await offline())));
   check("pilot review and rehearsal change no public catalog contents",(await entirePublic())===publicBefore);
   check("new screenshot is synthetic only and carries no credentials",!(await pPanel.innerText()).match(/@|eyJ|password|secret|token/i));
   await pPanel.screenshot({path:"test-results/synthetic/pilot-review.png"});
@@ -441,6 +443,7 @@ try {
   await guest.getByRole("checkbox",{name:"Compare Northfield University"}).check();
   await guest.getByRole("link",{name:"Compare two",exact:false}).first().click();
   await guest.waitForURL(base+"/compare");
+  check("new publication available to public reading",(await offline()).includes(specimen.name));
   check("public comparison includes the new reviewed dates", await visible(guest,"2027-02-12") && await visible(guest,"2027-01-15"));
   await guest.goto(base + "/student");
   check("stale college is not offered for a new save", !(await guest.getByRole("button",{name:"Save Meadow Institute",exact:true}).count()));
@@ -509,6 +512,7 @@ try {
   check("reviewer approves withdrawal",(await rpc(r,"decide",dec(withdrawalId,"approve"))).ok());
   check("publisher withdraws independently approved record",(await rpc(p,"decide",dec(withdrawalId))).ok());
   await guest.goto(base+"/colleges");
+  check("withdrawn publication removed on refresh",!(await offline()).includes(specimen.name));
   check("withdrawn record removed from Explore",!(await visible(guest,specimen.name)));
   const missingProfile=await guest.goto(base+"/colleges/"+specimen.college_id);
   check("withdrawn profile unavailable",missingProfile.status()===404 || await visible(guest,"This page could not be found"));

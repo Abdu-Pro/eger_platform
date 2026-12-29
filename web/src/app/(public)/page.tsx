@@ -47,7 +47,7 @@ export default async function Discover() {
               Browse scholarships
             </Link>
             <Link className="button secondary" href="/compare">
-              Compare two colleges
+              Compare 2–4 colleges
             </Link>
             <Link className="button secondary" href={desk}>
               Manage applications

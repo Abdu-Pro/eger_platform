@@ -1,3 +1,4 @@
+import {pathToFileURL} from "node:url";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -119,13 +120,37 @@ try {
         await box.focus();
         await page.keyboard.press("Space");
       }
-      assert.ok(await by("checkbox", "Compare Meadow Institute").isDisabled());
+      assert.ok(await by("checkbox", "Compare Meadow Institute").isEnabled());
       await click("Compare two →");
       await page.locator("table").waitFor();
       await check();
-      assert.equal(await page.locator("tbody tr").count(), 7);
+      assert.equal(await page.locator("tbody tr").count(), 14);
       await page.locator("summary").first().click();
       await by("button", "Save Northfield University").click();
+      await click("View my plan →");
+      await by("button","Clear selection").click();
+      await by("checkbox","Compare Northfield University").press("Space");
+      await click("Add a college →");
+      await by("checkbox","Compare Harbor College").check();
+      await by("checkbox","Compare Meadow Institute").check();
+      await by("link","Compare 3 →").waitFor();
+      await by("checkbox","Compare Pine Junction University").check();
+      assert.ok(await by("checkbox","Compare Cedar Arts College").isDisabled());
+      await by("button","Move earlier Pine Junction University").press("Enter");
+      await click("Compare 4 →");
+      await page.locator("table").waitFor();
+      await check();
+      assert.deepEqual(await page.locator("thead h2").allTextContents(),["Northfield University","Harbor College","Pine Junction University","Meadow Institute"]);
+      assert.equal(await page.locator("tbody td").count(),56);
+      if(width===390||width===1440){
+        await page.evaluate(()=>window.scrollTo(0,0));
+        await page.screenshot({path:"test-results/compare-"+width+"-"+theme+".png"});
+      }
+      await by("button","Remove from comparison Meadow Institute").press("Enter");
+      assert.ok(await page.locator(".choice-controls strong:focus").count());
+      assert.equal(await page.locator("thead h2").count(),3);
+      await by("button","Clear selection").click();
+      await page.locator("table").waitFor({state:"detached"});
       await click("View my plan →");
       await click("Open checklist");
       await page.getByLabel("Personal target date").fill("2027-01-01");
@@ -146,6 +171,43 @@ try {
       await click("Return to my plan");
       await page.waitForURL("**/app/colleges");
       await by("link", "Open checklist").waitFor();
+      if(width===1440||width===390){
+        await page.evaluate(()=>window.scrollTo(0,0));
+        await page.screenshot({path:"test-results/list-"+width+"-"+theme+".png"});
+      }
+      await click("Add a college →");
+      await page.getByText("Offline reading",{exact:true}).click();
+      const getCopy=async()=>{
+        const request=page.waitForRequest(r=>r.url()===base+"/reading");
+        const event=page.waitForEvent("download");
+        await by("button","Download or refresh public copy").click();
+        const headers=await (await request).allHeaders();
+        assert.ok(!headers.cookie&&!headers.authorization&&!headers.referer);
+        const download=await event;
+        assert.equal(download.suggestedFilename(),"eger-public-v1.txt");
+        const path="test-results/public.txt";
+        await download.saveAs(path);
+        const content=fs.readFileSync(path,"utf8");
+        assert.match(content,/Pine Junction University/);
+        assert.match(content,/STALE after/);
+        assert.match(content,/Khan Academy/);
+        assert.doesNotMatch(content,/2027-01-01|Verify English requirements|undefined|@|eyJ/);
+        return content;
+      };
+      const copy1=await getCopy();
+      await page.context().setOffline(true);
+      const reader=await browser.newPage();await reader.context().setOffline(true);
+      await reader.goto(pathToFileURL("test-results/public.txt").href);
+      assert.equal((await reader.locator("body").textContent()).trim().split("\n").length,copy1.trim().split("\n").length);
+      await reader.close();
+      await by("button","Download or refresh public copy").click();
+      await page.getByText(/Could not refresh/).waitFor();
+      await page.context().setOffline(false);
+      assert.notEqual(await getCopy(),copy1);
+      fs.unlinkSync("test-results/public.txt");
+      assert.equal((await page.request.get(base+"/reading?path=student")).status(),400);
+      await click("My Colleges");
+      await by("link","Open checklist").waitFor();
       await page.reload();
       await page.getByText(/No saved colleges/).waitFor();
       // Visit the public home entry and verify the funding journey with no account.
