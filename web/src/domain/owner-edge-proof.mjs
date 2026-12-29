@@ -1,4 +1,4 @@
-// Local prototype for the owner-only interactive perimeter; not wired into the deployed app.
+// Owner-only interactive perimeter; deployment remains explicitly gated.
 // Only a verified hosting edge can mint a short-lived server-to-server proof.
 import { verifyHostedOwner } from "./owner-provider.mjs";
 export const proofHeader="x-eger-owner-proof";
@@ -23,9 +23,21 @@ export function interactiveRoute(request){
     return null;
   }catch{return null;}
 }
+const siteIdPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+// Netlify's display URL is not stable across runtimes (observed live mismatch).
+// Require an independently configured immutable site ID and matching provider site name,
+// plus the exact canonical HTTPS origin/Host on every incoming request.
+export function trustedInteractiveSite(request,context,env){
+  try{
+    const u=new URL(request.url);
+    if(!siteIdPattern.test(env.STAGE_SITE_ID??"")||!/^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*\.netlify\.app$/.test(env.STAGE_ORIGIN??""))return false;
+    const expectedName=new URL(env.STAGE_ORIGIN).hostname.slice(0,-".netlify.app".length);
+    return context?.deploy?.published===true&&context.deploy.context==="production"&&context.site?.id===env.STAGE_SITE_ID&&context.site?.name===expectedName&&u.origin===env.STAGE_ORIGIN&&request.headers.get("host")===u.host&&env.EGER_MODE==="owner-interactive-stage"&&env.STAGE_MODE==="owner-rehearsal"&&/^[a-f0-9]{64}$/.test(env.STAGE_EDGE_PROOF_KEY??"");
+  }catch{return false;}
+}
 function binding(request,env){
   const u=new URL(request.url);
-  if(env.STAGE_MODE!=="owner-rehearsal"||env.EGER_MODE!=="owner-interactive-stage"||!/^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*\.netlify\.app$/.test(env.STAGE_ORIGIN??"")||u.origin!==env.STAGE_ORIGIN||request.headers.get("host")!==u.host||!/^([a-f0-9]{64})$/.test(env.STAGE_EDGE_PROOF_KEY??"")||!interactiveRoute(request))return null;
+  if(!siteIdPattern.test(env.STAGE_SITE_ID??"")||env.STAGE_MODE!=="owner-rehearsal"||env.EGER_MODE!=="owner-interactive-stage"||!/^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*\.netlify\.app$/.test(env.STAGE_ORIGIN??"")||u.origin!==env.STAGE_ORIGIN||request.headers.get("host")!==u.host||!/^([a-f0-9]{64})$/.test(env.STAGE_EDGE_PROOF_KEY??"")||!interactiveRoute(request))return null;
   const tokens=(request.headers.get("cookie")??"").split(";").map(v=>v.trim()).filter(v=>v.startsWith(ownerCookie));
   if(tokens.length!==1)return null;
   const token=tokens[0].slice(ownerCookie.length);
@@ -34,27 +46,25 @@ function binding(request,env){
 }
 async function signedInput(request,env,bound,stamp,nonce){
   const digest=hex(await crypto.subtle.digest("SHA-256",encoder.encode(bound.token)));
-  return encoder.encode(JSON.stringify(["eger-stage-v2",stamp,nonce,request.method,bound.u.origin,bound.u.pathname,bound.u.search,env.STAGE_UID,digest]));
+  return encoder.encode(JSON.stringify(["eger-stage-v3",env.STAGE_SITE_ID,stamp,nonce,request.method,bound.u.origin,bound.u.pathname,bound.u.search,env.STAGE_UID,digest]));
 }
 const key=(env)=>crypto.subtle.importKey("raw",unhex(env.STAGE_EDGE_PROOF_KEY),{name:"HMAC",hash:"SHA-256"},false,["sign","verify"]);
 export async function verifyInteractiveProof(request,env,now=Date.now()){
   try{
     const bound=binding(request,env);if(!bound)return false;
     const proof=request.headers.get(proofHeader)??"";
-    const match=/^v2\.(\d{13})\.([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(proof);
+    const match=/^v3\.(\d{13})\.([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(proof);
     if(!match)return false;
     const stamp=Number(match[1]);if(!Number.isSafeInteger(stamp)||stamp>now+3000||now-stamp>30000)return false;
     return await crypto.subtle.verify("HMAC",await key(env),unhex(match[3]),await signedInput(request,env,bound,stamp,match[2]));
   }catch{return false;}
 }
-export function proofNonce(proof){return /^v2\.\d{13}\.([a-f0-9]{32})\.[a-f0-9]{64}$/.exec(proof??"")?.[1]??null;}
+export function proofNonce(proof){return /^v3\.\d{13}\.([a-f0-9]{32})\.[a-f0-9]{64}$/.exec(proof??"")?.[1]??null;}
 export function interactiveCsp(nonce){if(!/^[a-f0-9]{32}$/.test(nonce??""))throw Error();return `default-src 'self'; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`;}
 export async function interactiveEdge(request,context,env,send,next,testNow){
   try{
-    // Published context and site URL come from Netlify's Context API, never an inbound header.
-    if(context?.deploy?.published!==true||context.deploy.context!=="production"||context.site?.url!==env.STAGE_ORIGIN)return empty();
+    if(!trustedInteractiveSite(request,context,env))return empty();
     const u=new URL(request.url);
-    if(env.EGER_MODE!=="owner-interactive-stage"||env.STAGE_MODE!=="owner-rehearsal"||!/^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*\.netlify\.app$/.test(env.STAGE_ORIGIN??"")||u.origin!==env.STAGE_ORIGIN||request.headers.get("host")!==u.host||!/^[a-f0-9]{64}$/.test(env.STAGE_EDGE_PROOF_KEY??""))return empty();
     const control=!u.search&&!u.hash&&((u.pathname==="/login"&&(request.method==="GET"||request.method==="POST"))||(u.pathname==="/logout"&&request.method==="POST"));
     if(control){
       // Auth routes have their own proven rate-limited Functions v2 handler; no Next fallback or proof is minted here.
@@ -71,7 +81,7 @@ export async function interactiveEdge(request,context,env,send,next,testNow){
     if(!verified.ok||verified.userId!==env.STAGE_UID)return empty();
     const now=testNow??Date.now(),nonce=hex(crypto.getRandomValues(new Uint8Array(16)));
     const mac=hex(await crypto.subtle.sign("HMAC",await key(env),await signedInput(request,env,bound,now,nonce)));
-    const headers=new Headers(request.headers);headers.delete(proofHeader);headers.delete(proofTargetHeader);headers.delete(proofMethodHeader);headers.set(proofHeader,`v2.${now}.${nonce}.${mac}`);headers.set(proofTargetHeader,bound.u.href);headers.set(proofMethodHeader,request.method);headers.set("x-nonce",nonce);headers.set("Content-Security-Policy",interactiveCsp(nonce));
+    const headers=new Headers(request.headers);headers.delete(proofHeader);headers.delete(proofTargetHeader);headers.delete(proofMethodHeader);headers.set(proofHeader,`v3.${now}.${nonce}.${mac}`);headers.set(proofTargetHeader,bound.u.href);headers.set(proofMethodHeader,request.method);headers.set("x-nonce",nonce);headers.set("Content-Security-Policy",interactiveCsp(nonce));
     // Reject requests carrying forged routing/control values rather than forward them to Next.
     for(const name of [...headers.keys()]) if(name.startsWith("x-middleware-")||["x-nextjs-data","x-matched-path","x-invoke-path","x-invoke-query","x-now-route-matches","x-forwarded-host"].includes(name))headers.delete(name);
     const response=await next(new Request(request,{headers}));
